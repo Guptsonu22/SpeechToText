@@ -1,0 +1,2 @@
+# Keep temp_audio directory in git repository
+# Actual WAV recording files are ignored by .gitignore for corporate data privacy

@@ -1,0 +1,112 @@
+name: boardmeet_stt
+
+services:
+  # ============================================================================
+  # 1. MongoDB Service (Database Layer - isolated on 27018 to avoid 27017 clash)
+  # ============================================================================
+  mongodb:
+    image: mongo:6.0
+    container_name: board_stt_mongo
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MONGO_HOST_PORT:-27018}:27017"
+    environment:
+      - MONGO_INITDB_DATABASE=${MONGO_DB_NAME:-board_meeting_stt_db}
+    volumes:
+      - mongo_data:/data/db
+      - ./scripts/mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js:ro
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 15s
+      timeout: 15s
+      retries: 10
+      start_period: 15s
+    networks:
+      - board_net
+
+  # ============================================================================
+  # 2. FastAPI Orchestrator Service (API, WebSocket & Coordination - host 8001)
+  # ============================================================================
+  api_orchestrator:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    container_name: board_stt_api
+    restart: unless-stopped
+    ports:
+      - "${STT_HOST_PORT:-8001}:8000"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      - API_PORT=8000
+      - MONGO_URI=mongodb://mongodb:27017
+      - MONGO_DB_NAME=${MONGO_DB_NAME:-board_meeting_stt_db}
+      - STT_PROVIDER=${STT_PROVIDER:-mock}
+      - APP_ENV=${APP_ENV:-development}
+      - DEBUG=${DEBUG:-false}
+      - AUDIO_TEMP_DIR=storage/temp_audio
+      - EXPORTS_DIR=storage/exports
+    volumes:
+      - ./storage/temp_audio:/app/storage/temp_audio
+      - ./storage/exports:/app/storage/exports
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    networks:
+      - board_net
+
+  # ============================================================================
+  # 3. Pyannote Diarization & Enrollment Worker (GPU/CPU Worker)
+  # Run with `docker compose --profile worker up`
+  # ============================================================================
+  diarization_worker:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.worker
+      args:
+        HF_TOKEN: ${HF_TOKEN:-}
+    container_name: board_stt_diarization
+    restart: unless-stopped
+    profiles:
+      - full
+      - worker
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      - MONGO_URI=mongodb://mongodb:27017
+      - MONGO_DB_NAME=${MONGO_DB_NAME:-board_meeting_stt_db}
+      - HF_TOKEN=${HF_TOKEN:-}
+      - COSINE_SIMILARITY_THRESHOLD=${COSINE_SIMILARITY_THRESHOLD:-0.75}
+      - PYANNOTE_SIMILARITY_THRESHOLD=${PYANNOTE_SIMILARITY_THRESHOLD:-0.52}
+      - EMBEDDING_MODEL=${EMBEDDING_MODEL:-pyannote/wespeaker-voxceleb-resnet34-LM}
+      - CLUSTER_MERGE_SIMILARITY_THRESHOLD=${CLUSTER_MERGE_SIMILARITY_THRESHOLD:-0.70}
+      - MIN_TURN_REFINE_SEC=${MIN_TURN_REFINE_SEC:-0.60}
+      - MERGE_GAP_THRESHOLD_SEC=${MERGE_GAP_THRESHOLD_SEC:-0.75}
+    volumes:
+      - ./storage/temp_audio:/app/storage/temp_audio
+      - ./storage/exports:/app/storage/exports
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - board_net
+
+volumes:
+  mongo_data:
+    driver: local
+
+networks:
+  board_net:
+    driver: bridge

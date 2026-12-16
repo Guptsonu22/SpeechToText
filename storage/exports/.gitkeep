@@ -1,0 +1,2 @@
+# Keep exports directory in git repository
+# Actual generated MoM .docx and .pdf files are ignored by .gitignore

@@ -1,0 +1,48 @@
+# ==============================================================================
+# Diarization Worker Dockerfile (Pyannote Audio 3.1 + PyTorch)
+# Python 3.12 Slim - CIS Non-Root Hardened
+# ==============================================================================
+FROM python:3.12-slim
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONPATH=/app/src \
+    HF_HOME=/home/appuser/.cache/huggingface
+
+WORKDIR /app
+
+# Install system audio libraries and build tools
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ffmpeg \
+    libsndfile1 \
+    git \
+    curl \
+    build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create unprivileged service user (CIS Docker Benchmark 4.1)
+RUN groupadd --system --gid 10001 appuser \
+    && useradd --system --uid 10001 --gid appuser --create-home --home-dir /home/appuser appuser
+
+# Copy packaging configuration and install worker dependencies
+COPY pyproject.toml README.md /app/
+COPY src /app/src
+RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir ".[worker]"
+
+# Pre-cache HuggingFace models if HF_TOKEN is provided during build (cache owned by appuser)
+ARG HF_TOKEN
+RUN mkdir -p /home/appuser/.cache/huggingface \
+    && chown -R appuser:appuser /home/appuser \
+    && HF_TOKEN="${HF_TOKEN}" python -c "import os; from huggingface_hub import login; token=os.getenv('HF_TOKEN'); login(token=token) if token else print('No HF_TOKEN during build, models will cache at first launch')" || true
+
+# Copy storage directory structure and restrict ownership to appuser
+COPY storage /app/storage
+RUN mkdir -p /app/storage/temp_audio /app/storage/exports \
+    && chown -R appuser:appuser /app /home/appuser
+
+USER appuser
+
+# Run diarization worker process
+CMD ["python", "-m", "boardmeet_stt.diarization.worker"]

@@ -1,0 +1,2316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BoardMeet 360 - Phase 1, 2 &amp; 3 Full Interactive Test Bench</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    @keyframes pulse-fast {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.85; transform: scale(1.05); }
+    }
+    .pulse-speaking {
+      animation: pulse-fast 0.6s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased">
+  <div class="max-w-6xl mx-auto px-4 py-8">
+
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-6 mb-8">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+          <i class="fa-solid fa-microphone-lines text-white text-lg"></i>
+        </div>
+        <div>
+          <h1 class="text-2xl font-bold tracking-tight text-white flex flex-wrap items-center gap-2">
+            BoardMeet 360
+            <span class="text-xs bg-cyan-950 text-cyan-400 border border-cyan-800 px-2.5 py-0.5 rounded-full font-mono">Phase 1, 2 &amp; 3 Live Test Bench</span>
+          </h1>
+          <p class="text-sm text-slate-400">Normalizer • 100Hz HPF • WebRTC VAD • Async WAV • Sarvam WS &amp; Heartbeat • Parser Dedup • MongoDB Persistence • Pyannote Diarization</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <button onclick="checkApiHealth()" title="Refresh /api/health" class="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-800 px-2.5 py-1 rounded-full text-xs font-mono cursor-pointer">
+          <span id="healthDbDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+          <span id="healthDbBadge" class="text-slate-300">DB: Checking...</span>
+        </button>
+        <button id="pingWsBtn" onclick="sendWsPing()" disabled class="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 border border-slate-800 px-2.5 py-1 rounded-full text-xs font-mono text-cyan-300 cursor-pointer disabled:cursor-not-allowed">
+          <i class="fa-solid fa-bolt"></i>
+          <span id="wsLatencyBadge">Ping WS: --</span>
+        </button>
+        <div class="flex items-center space-x-2 bg-slate-900 border border-slate-800 px-3 py-1 rounded-full">
+          <span id="wsStatusDot" class="w-2.5 h-2.5 rounded-full bg-slate-600"></span>
+          <span id="wsStatusText" class="text-xs font-mono text-slate-400">Disconnected</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+      <!-- Left Column: Controls, Waveform & Subtitles -->
+      <div class="lg:col-span-2 space-y-6">
+
+        <!-- Controls Card -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-5">
+          <!-- Row 1: Session & STT Settings -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+            <div>
+              <div class="flex items-center justify-between gap-1 mb-1">
+                <label class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Meeting ID</label>
+                <button type="button" onclick="generateNewMeetingId()" title="Generate fresh Meeting ID" class="text-[10px] font-mono bg-cyan-950/80 hover:bg-cyan-900 text-cyan-300 border border-cyan-800/70 px-1.5 py-0.5 rounded cursor-pointer">
+                  + New ID
+                </button>
+              </div>
+              <input id="meetingIdInput" type="text" value="board_demo_01" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500">
+            </div>
+            <div>
+              <label class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block mb-1">STT Engine</label>
+              <select id="providerSelect" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500">
+                <option value="">Auto (.env Config)</option>
+                <option value="sarvam_ws">Sarvam AI Live WS</option>
+                <option value="mock">Mock Engine (Offline)</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block mb-1">Language</label>
+              <select id="languageSelect" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500">
+                <option value="hi-IN" selected>hi-IN (Hindi/Mix)</option>
+                <option value="mr-IN">mr-IN (Marathi)</option>
+                <option value="en-IN">en-IN (English)</option>
+                <option value="bn-IN">bn-IN (Bengali)</option>
+                <option value="ta-IN">ta-IN (Tamil)</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block mb-1">Sarvam Model</label>
+              <select id="modelSelect" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500">
+                <option value="">Auto</option>
+                <option value="saaras:v4">saaras:v4</option>
+                <option value="saaras:v3-realtime">saaras:v3-realtime</option>
+                <option value="saaras:v3">saaras:v3 (Legacy)</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block mb-1">STT Mode</label>
+              <select id="modeSelect" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500">
+                <option value="codemix" selected>codemix</option>
+                <option value="transcribe">transcribe</option>
+                <option value="translate">translate</option>
+                <option value="verbatim">verbatim</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Row 2: Phase 1 DSP & VAD Tuning -->
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2 border-t border-slate-800/80 items-end">
+            <div>
+              <label class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block mb-1">Tea-Break (sec)</label>
+              <input id="teaBreakInput" type="number" value="10" min="3" max="900" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500">
+            </div>
+            <div>
+              <label class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block mb-1">Energy Threshold</label>
+              <input id="energyThresholdInput" type="number" value="200" min="0" max="10000" step="50" onchange="pushLiveConfig()" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500">
+            </div>
+            <div>
+              <label class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block mb-1">VAD Mode (0-3)</label>
+              <select id="vadModeSelect" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500">
+                <option value="0">0 (Quality)</option>
+                <option value="1">1 (Low Bitrate)</option>
+                <option value="2" selected>2 (Aggressive)</option>
+                <option value="3">3 (Very Aggr.)</option>
+              </select>
+            </div>
+            <label class="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 cursor-pointer select-none">
+              <input id="hpfToggle" type="checkbox" checked onchange="pushLiveConfig()" class="accent-cyan-500 w-3.5 h-3.5">
+              <span class="text-xs font-mono text-slate-200">100Hz HPF</span>
+            </label>
+            <label class="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 cursor-pointer select-none">
+              <input id="webrtcVadToggle" type="checkbox" checked class="accent-cyan-500 w-3.5 h-3.5">
+              <span class="text-xs font-mono text-slate-200">WebRTC VAD</span>
+            </label>
+          </div>
+
+          <!-- Row 2b: Browser Mic Hardware DSP (getUserMedia constraints, default ON for room/laptop mics) -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-800/60">
+            <label title="Browser getUserMedia echoCancellation (recommended ON for speakers/laptop mic)" class="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 cursor-pointer select-none">
+              <input id="echoCancellationToggle" type="checkbox" checked onchange="applyLiveMicConstraints()" class="accent-emerald-500 w-3.5 h-3.5">
+              <span class="text-xs font-mono text-slate-200">Echo Cancellation (AEC)</span>
+            </label>
+            <label title="Browser getUserMedia noiseSuppression (recommended ON in noisy rooms)" class="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 cursor-pointer select-none">
+              <input id="noiseSuppressionToggle" type="checkbox" checked onchange="applyLiveMicConstraints()" class="accent-emerald-500 w-3.5 h-3.5">
+              <span class="text-xs font-mono text-slate-200">Noise Suppression (NS)</span>
+            </label>
+            <label title="Browser getUserMedia autoGainControl (balances soft or distant voices)" class="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 cursor-pointer select-none">
+              <input id="autoGainControlToggle" type="checkbox" checked onchange="applyLiveMicConstraints()" class="accent-emerald-500 w-3.5 h-3.5">
+              <span class="text-xs font-mono text-slate-200">Auto Gain Control (AGC)</span>
+            </label>
+          </div>
+
+          <!-- Error Alert Banner -->
+          <div id="errorBanner" class="hidden bg-rose-950/80 border border-rose-600/60 rounded-xl p-3 text-xs text-rose-200 font-mono"></div>
+
+          <!-- Row 3: Microphone, Tea-Break Simulator & Transcript Reset Buttons -->
+          <div class="flex flex-wrap items-center gap-3 pt-1">
+            <button id="startBtn" onclick="startRecording()" class="flex-1 min-w-[170px] bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-medium py-2.5 px-4 rounded-xl shadow-lg shadow-emerald-900/30 transition-all flex items-center justify-center gap-2 cursor-pointer text-sm">
+              <i class="fa-solid fa-circle-play"></i>
+              <span>Start Microphone Stream</span>
+            </button>
+            <button id="muteBtn" onclick="toggleMuteSilence()" disabled class="bg-slate-800 text-slate-500 font-medium py-2.5 px-4 rounded-xl transition-all flex items-center justify-center gap-2 cursor-not-allowed text-sm border border-slate-700/60">
+              <i class="fa-solid fa-microphone-slash"></i>
+              <span id="muteBtnText">Mute (Sim Tea-Break)</span>
+            </button>
+            <button id="stopBtn" onclick="stopRecording()" disabled class="flex-1 min-w-[140px] bg-slate-800 text-slate-500 font-medium py-2.5 px-4 rounded-xl transition-all flex items-center justify-center gap-2 cursor-not-allowed text-sm">
+              <i class="fa-solid fa-circle-stop"></i>
+              <span>Stop Recording</span>
+            </button>
+            <button id="clearTranscriptBtn" onclick="clearMeetingTranscript()" title="Clear stored words, speaker segments, and exports for this Meeting ID" class="bg-slate-950 hover:bg-rose-950 text-rose-300 hover:text-rose-200 border border-rose-900/70 font-mono py-2.5 px-3.5 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer text-xs">
+              <i class="fa-solid fa-broom"></i>
+              <span>Clear Old Transcript</span>
+            </button>
+          </div>
+
+          <!-- Row 4: Pre-Recorded .WAV Streamer (Phase 1.1 Normalizer) & DSP Self-Test -->
+          <div class="pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="wavFileInput" type="file" accept=".wav,audio/wav" class="text-xs text-slate-400 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-slate-700 file:text-xs file:font-mono file:bg-slate-950 file:text-cyan-300 hover:file:bg-slate-800 cursor-pointer max-w-[240px]">
+              <button id="streamWavBtn" onclick="streamWavFile()" class="bg-cyan-950 hover:bg-cyan-900 text-cyan-300 border border-cyan-800/80 text-xs font-mono py-1.5 px-3 rounded-lg transition-all cursor-pointer flex items-center gap-1.5">
+                <i class="fa-solid fa-file-waveform"></i>
+                <span>Stream .WAV File</span>
+              </button>
+            </div>
+            <button id="dspSelfTestBtn" onclick="runDspSelfTest()" class="bg-indigo-950 hover:bg-indigo-900 text-indigo-300 border border-indigo-800/80 text-xs font-mono py-1.5 px-3 rounded-lg transition-all cursor-pointer flex items-center gap-1.5">
+              <i class="fa-solid fa-sliders"></i>
+              <span>Run 100Hz HPF &amp; Normalizer Test</span>
+            </button>
+          </div>
+
+          <!-- DSP Self-Test Output Panel -->
+          <div id="dspSelfTestResult" class="hidden bg-slate-950 border border-indigo-800/60 rounded-xl p-3 text-xs font-mono text-slate-300 space-y-1"></div>
+        </div>
+
+        <!-- Live VAD Status & Tea-Break Banner -->
+        <div id="teaBreakBanner" class="hidden bg-amber-950/80 border border-amber-600/60 rounded-2xl p-4 flex items-center space-x-3 text-amber-200 shadow-lg shadow-amber-950/50">
+          <div class="text-2xl animate-bounce">☕</div>
+          <div>
+            <h4 class="font-bold text-amber-300 flex items-center gap-2">BOARDROOM TEA-BREAK / RECESS DETECTED</h4>
+            <p class="text-xs text-amber-200/80">Continuous silence exceeded threshold. Path B pauses STT while Path A writes unbroken audio and Sarvam 5s keep-alive prevents timeout.</p>
+          </div>
+        </div>
+
+        <!-- Waveform & Decibel Meter Card -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-semibold text-slate-300 flex items-center gap-2">
+                <i class="fa-solid fa-wave-square text-cyan-400"></i>
+                Live Boardroom Waveform
+              </h3>
+              <div class="text-[11px] font-mono text-slate-500 mt-0.5 flex items-center gap-2">
+                <span id="activeInputFormat">Format: Standby (Target 16000Hz / 1ch)</span>
+                <span>•</span>
+                <span id="hpfStatePill" class="text-cyan-400">100Hz HPF: ON</span>
+              </div>
+            </div>
+            <div id="vadIndicator" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-400 flex items-center gap-1.5 transition-all">
+              <span class="w-2 h-2 rounded-full bg-slate-500"></span>
+              <span>STANDBY</span>
+            </div>
+          </div>
+
+          <canvas id="waveformCanvas" width="600" height="130" class="w-full bg-slate-950 rounded-xl border border-slate-800/80 shadow-inner"></canvas>
+
+          <div>
+            <div class="flex justify-between text-xs font-mono text-slate-400 mb-1">
+              <span>Input Level</span>
+              <span id="volumeDbText">-∞ dB</span>
+            </div>
+            <div class="w-full bg-slate-950 h-2.5 rounded-full overflow-hidden border border-slate-800">
+              <div id="volumeBar" class="h-full bg-gradient-to-r from-emerald-500 via-yellow-500 to-rose-500 w-0 transition-all duration-75"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Teleprompter / Subtitles Box (Phase 2.2 & 2.4) -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold text-slate-300 flex items-center gap-2">
+              <i class="fa-solid fa-closed-captioning text-emerald-400"></i>
+              Live Boardroom Subtitles (Sarvam Streaming)
+            </h3>
+            <div class="flex items-center gap-2">
+              <span id="langBadge" class="text-xs font-mono bg-cyan-950 text-cyan-300 border border-cyan-800 px-2.5 py-0.5 rounded-full flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span>
+                <span>[hi-IN / English]</span>
+              </span>
+              <span id="sttStatusBadge" class="text-xs font-mono bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded">
+                Active
+              </span>
+            </div>
+          </div>
+
+          <div id="subtitlesBox" class="bg-slate-950 rounded-xl border border-slate-800 p-4 h-48 overflow-y-auto font-sans text-sm leading-relaxed scroll-smooth shadow-inner relative">
+            <div id="emptySubtitlesPlaceholder" class="text-slate-500 italic text-center py-16">
+              Spoken boardroom dialogue will appear here in real time...
+            </div>
+            <div id="finalizedWordsContainer" class="inline"></div>
+            <span id="interimWordsContainer" class="text-slate-400 italic"></span>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-slate-500 pt-1">
+            <span id="wordCountText" class="text-cyan-400 font-semibold">0 words transcribed</span>
+            <div class="flex items-center gap-2">
+              <button onclick="copyTranscriptText()" class="bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 px-2.5 py-1 rounded cursor-pointer">
+                <i class="fa-regular fa-copy"></i> Copy Text
+              </button>
+              <button onclick="downloadTranscriptJson()" class="bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 px-2.5 py-1 rounded cursor-pointer">
+                <i class="fa-solid fa-download"></i> Export JSON
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Phase 3.2: Director Voice Enrollment Card -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold text-slate-300 flex items-center gap-2">
+              <i class="fa-solid fa-id-badge text-cyan-400"></i>
+              Phase 3.2: Director Voice Enrollment &amp; Verification
+            </h3>
+            <div class="flex items-center gap-2">
+              <button onclick="loadDirectorsList()" class="text-[11px] font-mono bg-slate-950 hover:bg-slate-800 border border-slate-800 px-2 py-0.5 rounded text-slate-300 cursor-pointer">
+                Refresh Directors
+              </button>
+              <span id="enrollStatusBadge" class="text-xs font-mono bg-slate-800 text-slate-400 border border-slate-700 px-2 py-0.5 rounded">
+                Standby
+              </span>
+            </div>
+          </div>
+
+          <!-- Quick Add Director -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <input id="newDirectorName" type="text" placeholder="Director Name (e.g. Mr. Rajesh Deshmukh)" class="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-cyan-500">
+            <input id="newDirectorDesignation" type="text" placeholder="Designation (e.g. MD)" class="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-cyan-500">
+            <button onclick="createDirectorProfile()" class="bg-cyan-950 hover:bg-cyan-900 text-cyan-200 border border-cyan-800/80 text-xs font-mono py-1.5 px-3 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5">
+              <i class="fa-solid fa-user-plus"></i>
+              <span>Add Director</span>
+            </button>
+          </div>
+
+          <!-- Select Director & Record 8s/6s Sample / Upload Audio -->
+          <div class="grid grid-cols-1 sm:grid-cols-5 gap-2.5 items-center pt-2 border-t border-slate-800/80">
+            <select id="directorSelect" onchange="onDirectorSelectChanged()" class="sm:col-span-2 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500">
+              <option value="">-- Select Director --</option>
+            </select>
+            <div class="flex gap-1.5">
+              <button id="recordSampleBtn" onclick="recordEnrollSample(8, null, 'enroll')" class="flex-1 bg-amber-950 hover:bg-amber-900 text-amber-200 border border-amber-700/70 text-xs font-mono py-2 px-2.5 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5" title="Capture 8s directly from mic and enroll selected director">
+                <i class="fa-solid fa-microphone"></i>
+                <span id="recordSampleBtnText">Record (8s)</span>
+              </button>
+              <button id="quickCheckSampleBtn" onclick="recordEnrollSample(6)" class="bg-slate-950 hover:bg-slate-800 text-slate-300 border border-slate-700 text-[11px] font-mono py-2 px-2 rounded-lg transition-all cursor-pointer" title="Capture 6s clip to manually Enroll or Verify">
+                6s Clip
+              </button>
+            </div>
+            <div class="sm:col-span-2 flex gap-2 items-center">
+              <button id="enrollVoiceBtn" onclick="submitVoiceSample('enroll')" disabled class="flex-1 bg-emerald-950 hover:bg-emerald-900 disabled:bg-slate-800 disabled:text-slate-500 text-emerald-200 border border-emerald-800/70 disabled:border-slate-800 text-xs font-mono py-2 px-2.5 rounded-lg transition-all cursor-pointer disabled:cursor-not-allowed">
+                Enroll
+              </button>
+              <button id="verifyVoiceBtn" onclick="submitVoiceSample('verify')" disabled class="flex-1 bg-indigo-950 hover:bg-indigo-900 disabled:bg-slate-800 disabled:text-slate-500 text-indigo-200 border border-indigo-800/70 disabled:border-slate-800 text-xs font-mono py-2 px-2.5 rounded-lg transition-all cursor-pointer disabled:cursor-not-allowed">
+                Verify Voice
+              </button>
+            </div>
+          </div>
+
+          <!-- Live Mic Enrollment Countdown, Guidance Prompt & Voice Activity Level Bar -->
+          <div id="enrollCaptureMonitor" class="hidden bg-slate-950 border border-amber-700/70 rounded-xl p-3 space-y-2 text-xs font-mono">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span id="enrollGuidancePrompt" class="text-amber-200 font-semibold">
+                <i class="fa-solid fa-comment-dots mr-1.5"></i>Read aloud normally in Hindi/English for 8 seconds
+              </span>
+              <span id="enrollCountdownBadge" class="text-rose-300 bg-rose-950/80 border border-rose-800 px-2 py-0.5 rounded animate-pulse">8s</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-[10px] text-slate-400 uppercase tracking-wider w-16">Voice Level</span>
+              <div class="flex-1 bg-slate-900 h-2 rounded-full overflow-hidden border border-slate-800">
+                <div id="enrollLevelBar" class="h-full bg-gradient-to-r from-emerald-500 via-cyan-400 to-amber-400 w-0 transition-all duration-75"></div>
+              </div>
+              <span id="enrollLevelDb" class="text-[11px] text-cyan-300 w-14 text-right">-∞ dB</span>
+            </div>
+          </div>
+
+          <!-- Upload Audio File + Blend Extra Sample Toggle + Clear/Delete Director Controls -->
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+            <div class="flex flex-wrap items-center gap-3">
+              <label class="flex items-center gap-2 text-slate-400">
+                <span class="text-[11px] uppercase tracking-wider">Or Audio File:</span>
+                <input id="enrollWavFileInput" type="file" accept=".wav,.webm,.ogg,.mp3,.m4a,.aac,.flac,audio/*" onchange="onEnrollWavFileSelected()" class="text-[11px] text-slate-400 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border file:border-slate-700 file:text-[11px] file:font-mono file:bg-slate-950 file:text-cyan-300 hover:file:bg-slate-800 cursor-pointer max-w-[215px]">
+              </label>
+              <label id="blendExistingContainer" class="hidden flex items-center gap-1.5 bg-slate-950 border border-emerald-800/70 rounded-lg px-2.5 py-1 cursor-pointer select-none text-emerald-200" title="Average this new recording with the director's stored voiceprint">
+                <input id="blendExistingToggle" type="checkbox" class="accent-emerald-500 w-3.5 h-3.5">
+                <span class="text-[11px]">Blend Extra Sample</span>
+              </label>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="resetDirectorVoiceBtn" onclick="resetDirectorVoice()" disabled class="bg-amber-950/60 hover:bg-amber-900 disabled:bg-slate-800 disabled:text-slate-500 text-amber-200 border border-amber-800/70 disabled:border-slate-800 px-2.5 py-1.5 rounded-lg transition-all cursor-pointer disabled:cursor-not-allowed flex items-center gap-1.5">
+                <i class="fa-solid fa-eraser"></i>
+                <span>Clear Voice</span>
+              </button>
+              <button id="deleteDirectorBtn" onclick="deleteDirectorProfile()" disabled class="bg-rose-950/70 hover:bg-rose-900 disabled:bg-slate-800 disabled:text-slate-500 text-rose-200 border border-rose-800/70 disabled:border-slate-800 px-2.5 py-1.5 rounded-lg transition-all cursor-pointer disabled:cursor-not-allowed flex items-center gap-1.5">
+                <i class="fa-solid fa-trash-can"></i>
+                <span>Delete Director</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="directorsDirectoryList" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] font-mono"></div>
+
+          <div id="enrollResultPanel" class="hidden bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs font-mono text-slate-300 space-y-1"></div>
+        </div>
+
+        <!-- Phase 3: Speaker Diarization Card -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold text-slate-300 flex items-center gap-2">
+              <i class="fa-solid fa-users text-violet-400"></i>
+              Phase 3: Speaker Diarization (Pyannote 3.1)
+            </h3>
+            <span id="diarizeStatusBadge" class="text-xs font-mono bg-slate-800 text-slate-400 border border-slate-700 px-2 py-0.5 rounded">
+              Idle
+            </span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="min-w-[175px]">
+              <label for="expectedSpeakersSelect" class="sr-only">Speakers Mode</label>
+              <select id="expectedSpeakersSelect" onchange="onSpeakersModeChanged()" title="Speakers Mode hint for acoustic diarization" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-xs font-mono text-violet-300 focus:outline-none focus:border-violet-500">
+                <option value="" selected>Speakers Mode: Auto Detect</option>
+                <option value="1">Solo (1 Speaker)</option>
+                <option value="2">2 Speakers</option>
+                <option value="3">3 Speakers</option>
+                <option value="4">4 Speakers</option>
+                <option value="5">5 Speakers</option>
+                <option value="6">6 Speakers</option>
+                <option value="custom">Custom Min/Max...</option>
+              </select>
+            </div>
+            <div id="customSpeakersRange" class="hidden flex items-center gap-2 text-xs font-mono">
+              <label class="flex items-center gap-1 text-slate-400">
+                <span>Min</span>
+                <input id="minSpeakersInput" type="number" min="1" max="20" value="1" class="w-14 bg-slate-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-violet-300 focus:outline-none focus:border-violet-500">
+              </label>
+              <label class="flex items-center gap-1 text-slate-400">
+                <span>Max</span>
+                <input id="maxSpeakersInput" type="number" min="1" max="20" value="4" class="w-14 bg-slate-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-violet-300 focus:outline-none focus:border-violet-500">
+              </label>
+            </div>
+            <button id="runDiarizeBtn" onclick="runDiarization()" class="flex-1 min-w-[200px] bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-500 hover:to-purple-500 text-white font-medium py-2.5 px-4 rounded-xl shadow-lg shadow-violet-900/30 transition-all flex items-center justify-center gap-2 cursor-pointer text-sm">
+              <i class="fa-solid fa-wand-magic-sparkles"></i>
+              <span>Run Speaker Diarization (Phase 3)</span>
+            </button>
+          </div>
+
+          <div id="diarizedOutput" class="hidden space-y-2">
+            <div id="diarizeMissingVoiceBanner" class="hidden bg-amber-950/60 border border-amber-700/70 rounded-xl p-2.5 text-xs font-mono text-amber-200"></div>
+            <div id="diarizedSpeakerSummary" class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 text-xs font-mono space-y-1.5">
+              <div class="text-[11px] text-slate-500 uppercase tracking-wider mb-1">Speaker Summary</div>
+            </div>
+            <div id="diarizedTranscriptBlocks" class="bg-slate-950 rounded-xl border border-slate-800 p-4 max-h-64 overflow-y-auto space-y-2 scroll-smooth">
+            </div>
+          </div>
+        </div>
+
+        <!-- Phase 4: Corporate & Banking Glossary Panel -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold text-slate-300 flex items-center gap-2">
+              <i class="fa-solid fa-book-bookmark text-amber-400"></i>
+              Phase 4: Corporate &amp; Banking Glossary
+            </h3>
+            <div class="flex items-center gap-2">
+              <button onclick="seedGlossaryRules()" class="text-[11px] font-mono bg-amber-950 hover:bg-amber-900 border border-amber-800/80 px-2.5 py-0.5 rounded text-amber-200 cursor-pointer">
+                Quick Seed Defaults
+              </button>
+              <button onclick="loadGlossaryRules()" class="text-[11px] font-mono bg-slate-950 hover:bg-slate-800 border border-slate-800 px-2 py-0.5 rounded text-slate-300 cursor-pointer">
+                Refresh
+              </button>
+              <span id="glossaryCountBadge" class="text-xs font-mono bg-slate-800 text-slate-400 border border-slate-700 px-2 py-0.5 rounded">
+                0 rules
+              </span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+            <input id="glossaryWrongInput" type="text" placeholder="Wrong phrase (e.g. ebita)" class="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-amber-500">
+            <input id="glossaryCorrectInput" type="text" placeholder="Correct term (e.g. EBITDA)" class="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-amber-500">
+            <select id="glossaryCategorySelect" class="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-amber-300 focus:outline-none focus:border-amber-500">
+              <option value="banking" selected>banking</option>
+              <option value="corporate">corporate</option>
+              <option value="marathi_phonetic">marathi_phonetic</option>
+              <option value="general">general</option>
+            </select>
+            <button onclick="addGlossaryRule()" class="bg-amber-950 hover:bg-amber-900 text-amber-200 border border-amber-800/80 text-xs font-mono py-1.5 px-3 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5">
+              <i class="fa-solid fa-plus"></i>
+              <span>Add Rule</span>
+            </button>
+          </div>
+
+          <div id="glossaryErrorPanel" class="hidden bg-rose-950/70 border border-rose-800/70 rounded-xl p-2.5 text-xs font-mono text-rose-300"></div>
+
+          <div id="glossaryRulesList" class="bg-slate-950 rounded-xl border border-slate-800 p-3 max-h-44 overflow-y-auto space-y-1.5 text-xs font-mono">
+            <div class="text-slate-500 italic">Loading glossary rules...</div>
+          </div>
+        </div>
+
+        <!-- Phase 4: MoM Export & Download Card -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold text-slate-300 flex items-center gap-2">
+              <i class="fa-solid fa-file-export text-emerald-400"></i>
+              Phase 4: MoM Export &amp; Download (.DOCX / .PDF)
+            </h3>
+            <div class="flex items-center gap-2">
+              <span id="momGlossaryStatsBadge" class="hidden text-xs font-mono bg-amber-950 text-amber-300 border border-amber-800 px-2 py-0.5 rounded">
+                0 terms standardized
+              </span>
+              <span id="momExportStatusBadge" class="text-xs font-mono bg-slate-800 text-slate-400 border border-slate-700 px-2 py-0.5 rounded">
+                Idle
+              </span>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <button id="exportMomBtn" onclick="exportMeetingMoM()" class="flex-1 min-w-[240px] bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-medium py-2.5 px-4 rounded-xl shadow-lg shadow-emerald-900/30 transition-all flex items-center justify-center gap-2 cursor-pointer text-sm">
+              <i class="fa-solid fa-file-circle-check"></i>
+              <span>Apply Glossary &amp; Export MoM (.DOCX + .PDF)</span>
+            </button>
+          </div>
+
+          <div id="momExportErrorPanel" class="hidden bg-rose-950/70 border border-rose-800/70 rounded-xl p-2.5 text-xs font-mono text-rose-300"></div>
+
+          <div id="momDownloadLinksRow" class="hidden flex flex-wrap gap-3">
+            <a id="downloadDocxBtn" href="#" download class="flex-1 min-w-[160px] text-center bg-blue-950 hover:bg-blue-900 border border-blue-800 text-blue-200 text-xs font-mono py-2 px-3 rounded-xl transition-all flex items-center justify-center gap-2">
+              <i class="fa-solid fa-file-word"></i>
+              <span>Download Word (.DOCX)</span>
+            </a>
+            <a id="downloadPdfBtn" href="#" download class="flex-1 min-w-[160px] text-center bg-rose-950 hover:bg-rose-900 border border-rose-800 text-rose-200 text-xs font-mono py-2 px-3 rounded-xl transition-all flex items-center justify-center gap-2">
+              <i class="fa-solid fa-file-pdf"></i>
+              <span>Download PDF (.PDF)</span>
+            </a>
+          </div>
+
+          <div id="momPreviewBlocks" class="hidden bg-slate-950 rounded-xl border border-slate-800 p-4 max-h-64 overflow-y-auto space-y-2 scroll-smooth">
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Right Column: Phase 1 Metrics, Phase 2 Telemetry & Recording Output -->
+      <div class="space-y-6">
+
+        <!-- Live Phase 1 Pipeline Metrics Card -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
+          <h3 class="text-sm font-semibold text-slate-300 flex items-center gap-2">
+            <i class="fa-solid fa-chart-simple text-blue-400"></i>
+            Phase 1: Audio &amp; VAD Metrics
+          </h3>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3">
+              <span class="text-xs text-slate-400 block mb-0.5">Active Speech</span>
+              <span id="metricSpeechSec" class="text-xl font-bold font-mono text-emerald-400">0.00s</span>
+            </div>
+            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3">
+              <span class="text-xs text-slate-400 block mb-0.5">Continuous Silence</span>
+              <span id="metricContSilenceSec" class="text-xl font-bold font-mono text-slate-300">0.00s</span>
+            </div>
+            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3">
+              <span class="text-xs text-slate-400 block mb-0.5">Total Silence</span>
+              <span id="metricTotalSilenceSec" class="text-xl font-bold font-mono text-slate-400">0.00s</span>
+            </div>
+            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3">
+              <span class="text-xs text-slate-400 block mb-0.5">Tea-Breaks</span>
+              <span id="metricTeaBreaks" class="text-xl font-bold font-mono text-amber-400">0</span>
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-slate-800/80 text-xs text-slate-400 space-y-1 font-mono">
+            <div class="flex justify-between">
+              <span>Path A (Disk WAV):</span>
+              <span id="pathAStatus" class="text-slate-500">Idle</span>
+            </div>
+            <div class="flex justify-between">
+              <span>Path B (STT Queue):</span>
+              <span id="pathBQueue" class="text-cyan-400">0 frames</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Phase 2 Telemetry: Sarvam WS, Parser & MongoDB Persistence -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-slate-300 flex items-center gap-2">
+              <i class="fa-solid fa-database text-purple-400"></i>
+              Phase 2: STT &amp; MongoDB Telemetry
+            </h3>
+            <button id="refreshTelemetryBtn" onclick="requestTelemetry()" disabled class="text-[11px] font-mono bg-slate-950 hover:bg-slate-800 disabled:opacity-40 border border-slate-800 px-2 py-0.5 rounded text-slate-300 cursor-pointer disabled:cursor-not-allowed">
+              Refresh
+            </button>
+          </div>
+
+          <!-- STT & Parser Stats -->
+          <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 text-xs font-mono space-y-1.5">
+            <div class="text-[11px] text-slate-500 uppercase tracking-wider mb-1">Sarvam WS &amp; Parser (2.1 / 2.2)</div>
+            <div class="flex justify-between"><span class="text-slate-400">Wire Protocol:</span><span id="metricWireProtocol" class="text-cyan-300">--</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Keep-Alives (5s):</span><span id="metricKeepAlives" class="text-emerald-400 font-bold">0</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Reconnects:</span><span id="metricReconnects" class="text-amber-300">0</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Msgs Parsed:</span><span id="metricMsgsParsed" class="text-slate-200">0</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Dedup Dropped:</span><span id="metricDedupDropped" class="text-pink-300">0</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Time Offset:</span><span id="metricTimeOffset" class="text-cyan-300">0.00s</span></div>
+          </div>
+
+          <!-- Persistence & Circuit Breaker Stats -->
+          <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 text-xs font-mono space-y-1.5">
+            <div class="text-[11px] text-slate-500 uppercase tracking-wider mb-1">MongoDB Buffer &amp; Breaker (2.3)</div>
+            <div class="flex justify-between"><span class="text-slate-400">DB Connection:</span><span id="metricDbStatus" class="text-slate-300">--</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Circuit Breaker:</span><span id="metricCircuitState" class="text-emerald-400 font-bold">closed</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Persisted / Ingested:</span><span id="metricPersistedWords" class="text-emerald-300">0 / 0</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Pending Batch:</span><span id="metricPendingDb" class="text-yellow-300">0</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Fallback FIFO:</span><span id="metricFallbackQueue" class="text-amber-300">0 / 5000</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Flush Batches:</span><span id="metricFlushBatches" class="text-cyan-300">0</span></div>
+          </div>
+
+          <button id="flushDbBtn" onclick="flushDbNow()" disabled class="w-full bg-purple-950 hover:bg-purple-900 disabled:bg-slate-800 disabled:text-slate-500 text-purple-200 border border-purple-800/70 disabled:border-slate-800 text-xs font-mono py-2 px-3 rounded-xl transition-all cursor-pointer disabled:cursor-not-allowed flex items-center justify-center gap-2">
+            <i class="fa-solid fa-cloud-arrow-up"></i>
+            <span>Flush DB Buffer Now</span>
+          </button>
+        </div>
+
+        <!-- Master WAV Recording & MongoDB Inspector Card -->
+        <div id="recordingResultCard" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-emerald-400 flex items-center gap-2">
+              <i class="fa-solid fa-file-audio text-emerald-400"></i>
+              Master Recording Generated
+            </h3>
+            <span class="text-xs font-mono bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded">Saved to Disk</span>
+          </div>
+
+          <div class="text-xs space-y-1.5 font-mono text-slate-300 bg-slate-950 p-3 rounded-xl border border-slate-800">
+            <div><span class="text-slate-500">Path:</span> <span id="resWavPath" class="text-cyan-300 break-all"></span></div>
+            <div><span class="text-slate-500">Duration:</span> <span id="resDuration" class="text-white font-bold"></span></div>
+            <div><span class="text-slate-500">Speech / Silence:</span> <span id="resSpeechSilence" class="text-slate-200"></span></div>
+            <div><span class="text-slate-500">Total Words:</span> <span id="resTotalWords" class="text-emerald-400 font-bold">0</span> (<span id="resPersistedWords" class="text-purple-300">0 DB</span>)</div>
+            <div><span class="text-slate-500">File Size:</span> <span id="resFileSize" class="text-white"></span></div>
+            <div><span class="text-slate-500">Format:</span> <span class="text-white">16,000 Hz, 16-bit Mono PCM</span></div>
+          </div>
+
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">Play Recorded Master WAV:</label>
+            <audio id="audioPlayback" controls class="w-full h-10 rounded-lg outline-none"></audio>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <a id="downloadWavLink" href="#" download class="flex-1 text-center bg-slate-950 hover:bg-slate-800 border border-slate-700 text-cyan-300 text-xs font-mono py-2 px-3 rounded-xl transition-all">
+              <i class="fa-solid fa-download"></i> Download .WAV
+            </a>
+            <button id="inspectDbBtn" onclick="inspectMongoMeeting()" class="flex-1 bg-indigo-950 hover:bg-indigo-900 border border-indigo-800 text-indigo-200 text-xs font-mono py-2 px-3 rounded-xl transition-all cursor-pointer">
+              <i class="fa-solid fa-magnifying-glass"></i> Inspect DB Doc
+            </button>
+          </div>
+
+          <pre id="dbInspectorPanel" class="hidden bg-slate-950 border border-slate-800 rounded-xl p-3 text-[11px] font-mono text-emerald-200 max-h-64 overflow-auto whitespace-pre-wrap break-all"></pre>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let ws = null;
+    let audioContext = null;
+    let mediaStream = null;
+    let scriptProcessor = null;
+    let analyser = null;
+    let isStreaming = false;
+    let isMuted = false;
+    let isWavStreaming = false;
+    let wavStreamCancelFlag = false;
+    let animationId = null;
+    let telemetryTimer = null;
+    let activeMeetingId = "board_demo_01";
+    let totalTranscribedWords = 0;
+    let recordedWordObjects = [];
+
+    const waveformCanvas = document.getElementById("waveformCanvas");
+    const canvasCtx = waveformCanvas.getContext("2d");
+
+    window.addEventListener("DOMContentLoaded", () => {
+      checkApiHealth();
+      loadDirectorsList();
+      loadGlossaryRules();
+    });
+
+    async function checkApiHealth() {
+      const badge = document.getElementById("healthDbBadge");
+      const dot = document.getElementById("healthDbDot");
+      try {
+        const res = await fetch("/api/health");
+        const data = await res.json();
+        const connected = data.db === "connected";
+        dot.className = connected
+          ? "w-2 h-2 rounded-full bg-emerald-400"
+          : "w-2 h-2 rounded-full bg-amber-400";
+        badge.textContent = connected ? "DB: Connected" : "DB: Offline Mode";
+        badge.className = connected ? "text-emerald-300" : "text-amber-300";
+      } catch (err) {
+        dot.className = "w-2 h-2 rounded-full bg-rose-500";
+        badge.textContent = "DB: Unreachable";
+      }
+    }
+
+    function updateWsStatus(connected, text) {
+      const dot = document.getElementById("wsStatusDot");
+      const txt = document.getElementById("wsStatusText");
+      if (connected) {
+        dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-md shadow-emerald-500/50 animate-pulse";
+        txt.className = "text-xs font-mono text-emerald-400";
+        txt.textContent = text || "Connected";
+      } else {
+        dot.className = "w-2.5 h-2.5 rounded-full bg-slate-600";
+        txt.className = "text-xs font-mono text-slate-400";
+        txt.textContent = text || "Disconnected";
+      }
+    }
+
+    function buildWsUrl(sampleRate, channels) {
+      activeMeetingId = document.getElementById("meetingIdInput").value.trim() || "demo_01";
+      const teaBreakSec = document.getElementById("teaBreakInput").value || "10";
+      const energyThreshold = document.getElementById("energyThresholdInput").value || "200";
+      const vadMode = document.getElementById("vadModeSelect").value || "2";
+      const hpfEnabled = document.getElementById("hpfToggle").checked;
+      const webrtcVadEnabled = document.getElementById("webrtcVadToggle").checked;
+      const selectedProvider = document.getElementById("providerSelect").value;
+      const selectedLanguage = document.getElementById("languageSelect").value;
+      const selectedModel = document.getElementById("modelSelect").value;
+      const selectedMode = document.getElementById("modeSelect").value;
+
+      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+      const params = new URLSearchParams({
+        tea_break: teaBreakSec,
+        energy_threshold: energyThreshold,
+        vad_mode: vadMode,
+        use_webrtc_vad: String(webrtcVadEnabled),
+        hpf_enabled: String(hpfEnabled),
+        sample_rate: String(sampleRate || (audioContext ? audioContext.sampleRate : 16000)),
+        channels: String(channels || 1),
+      });
+      if (selectedProvider) params.set("provider", selectedProvider);
+      if (selectedLanguage) params.set("language", selectedLanguage);
+      if (selectedModel) params.set("model", selectedModel);
+      if (selectedMode) params.set("mode", selectedMode);
+      params.set("reset_transcript", "true");
+
+      return `${protocol}//${window.location.host}/ws/meeting/${encodeURIComponent(activeMeetingId)}?${params.toString()}`;
+    }
+
+    function clearDisplayedSessionPanels() {
+      totalTranscribedWords = 0;
+      recordedWordObjects = [];
+      document.getElementById("errorBanner").classList.add("hidden");
+      document.getElementById("recordingResultCard").classList.add("hidden");
+      document.getElementById("dbInspectorPanel").classList.add("hidden");
+      document.getElementById("finalizedWordsContainer").innerHTML = "";
+      document.getElementById("interimWordsContainer").textContent = "";
+      document.getElementById("wordCountText").textContent = "0 words transcribed";
+      document.getElementById("emptySubtitlesPlaceholder").style.display = "block";
+
+      document.getElementById("diarizeStatusBadge").textContent = "Idle";
+      document.getElementById("diarizeStatusBadge").className = "text-xs font-mono bg-slate-800 text-slate-400 border border-slate-700 px-2 py-0.5 rounded";
+      document.getElementById("diarizedOutput").classList.add("hidden");
+      document.getElementById("diarizedSpeakerSummary").innerHTML = '<div class="text-[11px] text-slate-500 uppercase tracking-wider mb-1">Speaker Summary</div>';
+      document.getElementById("diarizedTranscriptBlocks").innerHTML = "";
+
+      document.getElementById("momExportStatusBadge").textContent = "Idle";
+      document.getElementById("momExportStatusBadge").className = "text-xs font-mono bg-slate-800 text-slate-400 border border-slate-700 px-2 py-0.5 rounded";
+      document.getElementById("momGlossaryStatsBadge").classList.add("hidden");
+      document.getElementById("momExportErrorPanel").classList.add("hidden");
+      document.getElementById("momDownloadLinksRow").classList.add("hidden");
+      document.getElementById("momPreviewBlocks").classList.add("hidden");
+      document.getElementById("momPreviewBlocks").innerHTML = "";
+    }
+
+    function generateNewMeetingId() {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+      const nextId = `board_${stamp}`;
+      document.getElementById("meetingIdInput").value = nextId;
+      activeMeetingId = nextId;
+      clearDisplayedSessionPanels();
+    }
+
+    async function clearMeetingTranscript() {
+      const mid = document.getElementById("meetingIdInput").value.trim() || activeMeetingId;
+      const btn = document.getElementById("clearTranscriptBtn");
+      const errBanner = document.getElementById("errorBanner");
+      clearDisplayedSessionPanels();
+      btn.disabled = true;
+      try {
+        const res = await fetch(`/api/meetings/${encodeURIComponent(mid)}/clear`, { method: "POST" });
+        const data = await res.json();
+        if (res.status === 404) {
+          document.getElementById("emptySubtitlesPlaceholder").textContent = `UI cleared (no DB history found yet for "${mid}").`;
+          return;
+        }
+        if (!res.ok) {
+          errBanner.textContent = `Clear failed: ${data.detail || JSON.stringify(data)}`;
+          errBanner.classList.remove("hidden");
+          return;
+        }
+        document.getElementById("emptySubtitlesPlaceholder").textContent = `Cleared previous transcript & diarization history for "${mid}". Ready for fresh recording.`;
+      } catch (err) {
+        errBanner.textContent = `Clear error: ${err.message}`;
+        errBanner.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function resetSessionUI(inputFormatLabel) {
+      clearDisplayedSessionPanels();
+      document.getElementById("activeInputFormat").textContent = `Format: ${inputFormatLabel}`;
+      const hpfOn = document.getElementById("hpfToggle").checked;
+      document.getElementById("hpfStatePill").textContent = hpfOn ? "100Hz HPF: ON" : "100Hz HPF: BYPASSED";
+      document.getElementById("hpfStatePill").className = hpfOn ? "text-cyan-400" : "text-amber-400";
+
+      document.getElementById("pathAStatus").textContent = "Recording...";
+      document.getElementById("pathAStatus").className = "text-emerald-400";
+      document.getElementById("startBtn").disabled = true;
+      document.getElementById("startBtn").className = "flex-1 min-w-[170px] bg-slate-800 text-slate-500 font-medium py-2.5 px-4 rounded-xl cursor-not-allowed text-sm flex items-center justify-center gap-2";
+      document.getElementById("stopBtn").disabled = false;
+      document.getElementById("stopBtn").className = "flex-1 min-w-[140px] bg-rose-600 hover:bg-rose-500 text-white font-medium py-2.5 px-4 rounded-xl shadow-lg shadow-rose-900/30 transition-all flex items-center justify-center gap-2 cursor-pointer text-sm";
+      document.getElementById("streamWavBtn").disabled = true;
+      document.getElementById("pingWsBtn").disabled = false;
+      document.getElementById("flushDbBtn").disabled = false;
+      document.getElementById("refreshTelemetryBtn").disabled = false;
+    }
+
+    function setupWebSocketHandlers(wsUrl, onOpenCallback) {
+      ws = new WebSocket(wsUrl);
+      ws.binaryType = "arraybuffer";
+
+      ws.onopen = async () => {
+        updateWsStatus(true, "Streaming Live Audio");
+        if (telemetryTimer) clearInterval(telemetryTimer);
+        telemetryTimer = setInterval(requestTelemetry, 1000);
+        await onOpenCallback();
+        requestTelemetry();
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          handleServerMessage(data);
+        } catch (e) {
+          console.error("WS Parse error:", e);
+        }
+      };
+
+      ws.onclose = (event) => {
+        updateWsStatus(false, "Disconnected");
+        if (telemetryTimer) {
+          clearInterval(telemetryTimer);
+          telemetryTimer = null;
+        }
+        if (event && event.code === 1008) {
+          const errBanner = document.getElementById("errorBanner");
+          errBanner.textContent = `WebSocket rejected (1008): Meeting "${activeMeetingId}" may already be completed or invalid. Click "New ID" or "Clear / Reset Meeting" to record again.`;
+          errBanner.classList.remove("hidden");
+        } else if (event && event.code === 1009) {
+          const errBanner = document.getElementById("errorBanner");
+          errBanner.textContent = "WebSocket closed (1009): Audio frame exceeded maximum allowed size.";
+          errBanner.classList.remove("hidden");
+        }
+        if (isStreaming || mediaStream || (audioContext && audioContext.state !== "closed")) {
+          releaseMicrophoneResources();
+          resetButtonsToIdle();
+        }
+      };
+
+      ws.onerror = (err) => {
+        console.error("WS Error:", err);
+        updateWsStatus(false, "Connection Error");
+      };
+    }
+
+    async function checkMeetingWritable(mid) {
+      if (!/^[A-Za-z0-9_-]{3,80}$/.test(mid)) {
+        const errBanner = document.getElementById("errorBanner");
+        errBanner.textContent = `Invalid Meeting ID "${mid}". Use 3-80 characters matching A-Z, a-z, 0-9, _ or -.`;
+        errBanner.classList.remove("hidden");
+        return false;
+      }
+      try {
+        const res = await fetch(`/api/meetings/${encodeURIComponent(mid)}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.status === "completed") {
+            const errBanner = document.getElementById("errorBanner");
+            errBanner.textContent = `Meeting "${mid}" is already COMPLETED (protected from overwrite). Click "+ New ID" or "Clear / Reset Meeting" first.`;
+            errBanner.classList.remove("hidden");
+            return false;
+          }
+        }
+      } catch (e) {
+        // Proceed cleanly; WebSocket handshake validates backend state as well
+      }
+      return true;
+    }
+
+    async function startRecording() {
+      const mid = (document.getElementById("meetingIdInput").value || activeMeetingId).trim();
+      if (!(await checkMeetingWritable(mid))) return;
+      document.getElementById("errorBanner").classList.add("hidden");
+
+      const nativeSampleRate = await initMicrophoneCapture();
+      if (!nativeSampleRate) return;
+
+      const wsUrl = buildWsUrl(audioContext.sampleRate, 1);
+      resetSessionUI(`Live Mic -> ${audioContext.sampleRate}Hz (Polyphase -> 16000Hz / 1ch PCM)`);
+      document.getElementById("muteBtn").disabled = false;
+      document.getElementById("muteBtn").className = "bg-amber-950 hover:bg-amber-900 text-amber-200 border border-amber-700/70 font-medium py-2.5 px-4 rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer text-sm";
+      setupWebSocketHandlers(wsUrl, async () => {
+        if (audioContext && audioContext.state === "suspended") {
+          await audioContext.resume();
+        }
+      });
+    }
+
+    function toggleMuteSilence() {
+      if (!isStreaming || isWavStreaming) return;
+      isMuted = !isMuted;
+      const btn = document.getElementById("muteBtn");
+      const txt = document.getElementById("muteBtnText");
+      if (isMuted) {
+        txt.textContent = "Unmute Mic";
+        btn.className = "bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold py-2.5 px-4 rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer text-sm";
+      } else {
+        txt.textContent = "Mute (Sim Tea-Break)";
+        btn.className = "bg-amber-950 hover:bg-amber-900 text-amber-200 border border-amber-700/70 font-medium py-2.5 px-4 rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer text-sm";
+      }
+    }
+
+    function pushLiveConfig() {
+      const hpfOn = document.getElementById("hpfToggle").checked;
+      const pill = document.getElementById("hpfStatePill");
+      pill.textContent = hpfOn ? "100Hz HPF: ON" : "100Hz HPF: BYPASSED";
+      pill.className = hpfOn ? "text-cyan-400" : "text-amber-400";
+
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({
+          type: "set_config",
+          hpf_enabled: hpfOn,
+          energy_threshold: Number(document.getElementById("energyThresholdInput").value || 200),
+        }));
+      }
+    }
+
+    function requestTelemetry() {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "get_telemetry" }));
+      }
+    }
+
+    function flushDbNow() {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "flush_db" }));
+      }
+    }
+
+    function sendWsPing() {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "ping", ts: Date.now() }));
+      }
+    }
+
+    function getMicAudioConstraints() {
+      return {
+        channelCount: 1,
+        echoCancellation: document.getElementById("echoCancellationToggle")?.checked ?? true,
+        noiseSuppression: document.getElementById("noiseSuppressionToggle")?.checked ?? true,
+        autoGainControl: document.getElementById("autoGainControlToggle")?.checked ?? true,
+      };
+    }
+
+    async function applyLiveMicConstraints() {
+      if (!mediaStream) return;
+      const track = mediaStream.getAudioTracks()[0];
+      if (!track || typeof track.applyConstraints !== "function") return;
+      try {
+        await track.applyConstraints(getMicAudioConstraints());
+      } catch (err) {
+        console.warn("Live applyConstraints unsupported for current track:", err);
+      }
+    }
+
+    function float32ToInt16(inputFloat32) {
+      const pcm16 = new Int16Array(inputFloat32.length);
+      for (let i = 0; i < inputFloat32.length; i++) {
+        const clamped = Math.max(-1, Math.min(1, inputFloat32[i]));
+        pcm16[i] = clamped < 0 ? clamped * 0x8000 : clamped * 0x7FFF;
+      }
+      return pcm16;
+    }
+
+    async function initMicrophoneCapture() {
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          audio: getMicAudioConstraints(),
+        });
+
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const source = audioContext.createMediaStreamSource(mediaStream);
+
+        analyser = audioContext.createAnalyser();
+        analyser.fftSize = 512;
+        source.connect(analyser);
+        drawWaveform();
+
+        const bufferSize = 4096;
+        scriptProcessor = audioContext.createScriptProcessor(bufferSize, 1, 1);
+        source.connect(scriptProcessor);
+        scriptProcessor.connect(audioContext.destination);
+
+        scriptProcessor.onaudioprocess = (event) => {
+          if (!ws || ws.readyState !== WebSocket.OPEN) return;
+
+          if (isMuted) {
+            // Dispatch clean digital silence frames at native sample rate while muted
+            const silentPcm = new Int16Array(bufferSize);
+            updateVolumeMeter(-60);
+            ws.send(silentPcm.buffer);
+            return;
+          }
+
+          const inputFloat32 = event.inputBuffer.getChannelData(0);
+          let sumSquares = 0;
+          for (let i = 0; i < inputFloat32.length; i++) {
+            sumSquares += inputFloat32[i] * inputFloat32[i];
+          }
+          const rms = Math.sqrt(sumSquares / inputFloat32.length);
+          const db = Math.max(-60, Math.round(20 * Math.log10(rms + 1e-6)));
+          updateVolumeMeter(db);
+
+          const pcm16Bytes = float32ToInt16(inputFloat32);
+          ws.send(pcm16Bytes.buffer);
+        };
+
+        isStreaming = true;
+        return audioContext.sampleRate;
+      } catch (err) {
+        const errBanner = document.getElementById("errorBanner");
+        errBanner.textContent = "Failed to access microphone: " + err.message;
+        errBanner.classList.remove("hidden");
+        await releaseMicrophoneResources();
+        return null;
+      }
+    }
+
+    function parseWavHeader(buffer) {
+      const view = new DataView(buffer);
+      const readStr = (offset, len) => {
+        let s = "";
+        for (let i = 0; i < len; i++) s += String.fromCharCode(view.getUint8(offset + i));
+        return s;
+      };
+      if (buffer.byteLength < 44 || readStr(0, 4) !== "RIFF" || readStr(8, 4) !== "WAVE") {
+        throw new Error("Invalid WAV file (missing RIFF/WAVE header).");
+      }
+
+      let offset = 12;
+      let fmt = null;
+      let dataOffset = -1;
+      let dataSize = 0;
+
+      while (offset + 8 <= buffer.byteLength) {
+        const chunkId = readStr(offset, 4);
+        const chunkSize = view.getUint32(offset + 4, true);
+        if (chunkId === "fmt ") {
+          fmt = {
+            audioFormat: view.getUint16(offset + 8, true),
+            numChannels: view.getUint16(offset + 10, true),
+            sampleRate: view.getUint32(offset + 12, true),
+            bitsPerSample: view.getUint16(offset + 22, true),
+          };
+        } else if (chunkId === "data") {
+          dataOffset = offset + 8;
+          dataSize = Math.min(chunkSize, buffer.byteLength - dataOffset);
+          break;
+        }
+        offset += 8 + chunkSize + (chunkSize % 2);
+      }
+
+      if (!fmt || dataOffset < 0) throw new Error("WAV missing fmt or data chunk.");
+      if (fmt.audioFormat !== 1 || fmt.bitsPerSample !== 16) {
+        throw new Error(`Expected uncompressed 16-bit PCM WAV (got format=${fmt.audioFormat}, bits=${fmt.bitsPerSample}).`);
+      }
+      return { ...fmt, dataOffset, dataSize };
+    }
+
+    function drawPcmChunkOnCanvas(int16View) {
+      canvasCtx.fillStyle = "rgb(2, 6, 23)";
+      canvasCtx.fillRect(0, 0, waveformCanvas.width, waveformCanvas.height);
+      canvasCtx.lineWidth = 2;
+      canvasCtx.strokeStyle = "#38bdf8";
+      canvasCtx.beginPath();
+      const step = Math.max(1, Math.floor(int16View.length / waveformCanvas.width));
+      for (let x = 0; x < waveformCanvas.width; x++) {
+        const idx = Math.min(int16View.length - 1, x * step);
+        const norm = int16View[idx] / 32768.0;
+        const y = (0.5 - norm * 0.45) * waveformCanvas.height;
+        if (x === 0) canvasCtx.moveTo(x, y);
+        else canvasCtx.lineTo(x, y);
+      }
+      canvasCtx.stroke();
+    }
+
+    async function streamWavFile() {
+      const fileInput = document.getElementById("wavFileInput");
+      const file = fileInput.files && fileInput.files[0];
+      const errBanner = document.getElementById("errorBanner");
+      if (!file) {
+        errBanner.textContent = "Please choose a 16-bit PCM .wav file first.";
+        errBanner.classList.remove("hidden");
+        return;
+      }
+
+      try {
+        const mid = (document.getElementById("meetingIdInput").value || activeMeetingId).trim();
+        if (!(await checkMeetingWritable(mid))) return;
+        const arrayBuf = await file.arrayBuffer();
+        const wav = parseWavHeader(arrayBuf);
+        const wsUrl = buildWsUrl(wav.sampleRate, wav.numChannels);
+        resetSessionUI(`WAV ${wav.sampleRate}Hz / ${wav.numChannels}ch -> Backend 16kHz Mono`);
+        isWavStreaming = true;
+        wavStreamCancelFlag = false;
+        isStreaming = true;
+
+        setupWebSocketHandlers(wsUrl, async () => {
+          const blockAlign = wav.numChannels * 2;
+          const samplesPer100ms = Math.max(1, Math.floor(wav.sampleRate * 0.1));
+          const chunkBytesLen = samplesPer100ms * blockAlign;
+          let pos = wav.dataOffset;
+          const endPos = wav.dataOffset + wav.dataSize;
+
+          while (pos < endPos && !wavStreamCancelFlag && ws && ws.readyState === WebSocket.OPEN) {
+            const sliceEnd = Math.min(pos + chunkBytesLen, endPos);
+            const sliceLen = sliceEnd - pos;
+            const alignedLen = sliceLen - (sliceLen % blockAlign);
+            if (alignedLen <= 0) break;
+
+            const chunkBuf = arrayBuf.slice(pos, pos + alignedLen);
+            const samples = new Int16Array(chunkBuf);
+            let sumSq = 0;
+            for (let i = 0; i < samples.length; i++) {
+              const s = samples[i] / 32768.0;
+              sumSq += s * s;
+            }
+            const rms = Math.sqrt(sumSq / Math.max(1, samples.length));
+            updateVolumeMeter(Math.max(-60, Math.round(20 * Math.log10(rms + 1e-6))));
+            drawPcmChunkOnCanvas(samples);
+
+            ws.send(chunkBuf);
+            pos += alignedLen;
+            await new Promise(r => setTimeout(r, 100));
+          }
+
+          if (!wavStreamCancelFlag) {
+            await stopRecording();
+          }
+        });
+      } catch (err) {
+        errBanner.textContent = "WAV Stream Error: " + err.message;
+        errBanner.classList.remove("hidden");
+      }
+    }
+
+    async function runDspSelfTest() {
+      const box = document.getElementById("dspSelfTestResult");
+      box.classList.remove("hidden");
+      box.textContent = "Running Phase 1.1 Normalizer & Phase 1.2 100Hz HPF self-test...";
+      try {
+        const res = await fetch("/api/test-bench/dsp-check", { method: "POST" });
+        const data = await res.json();
+        const badge = (data.normalizer_passed && data.noise_filter_passed)
+          ? '<span class="text-emerald-400 font-bold">PASS</span>'
+          : '<span class="text-rose-400 font-bold">FAIL</span>';
+        box.innerHTML = `
+          <div class="flex justify-between"><span>DSP &amp; Normalizer Self-Test:</span>${badge}</div>
+          <div>Input: <span class="text-cyan-300">${data.input_format}</span> (${data.input_bytes.toLocaleString()} bytes)</div>
+          <div>Output: <span class="text-emerald-300">${data.output_format}</span> (${data.normalized_bytes.toLocaleString()} bytes)</div>
+          <div>60Hz HVAC Hum Attenuation: <span class="text-amber-300 font-bold">${data.hum_60hz_attenuation_db} dB</span> | 440Hz Speech Delta: <span class="text-emerald-300">${data.speech_440hz_delta_db} dB</span></div>
+        `;
+      } catch (err) {
+        box.textContent = "DSP Self-Test failed: " + err.message;
+      }
+    }
+
+    function resampleAndConvertToInt16(inputFloat32, fromRate, toRate) {
+      if (fromRate === toRate) {
+        const out = new Int16Array(inputFloat32.length);
+        for (let i = 0; i < inputFloat32.length; i++) {
+          const s = Math.max(-1, Math.min(1, inputFloat32[i]));
+          out[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+        }
+        return out;
+      }
+
+      const ratio = fromRate / toRate;
+      const targetLength = Math.round(inputFloat32.length / ratio);
+      const out = new Int16Array(targetLength);
+
+      for (let i = 0; i < targetLength; i++) {
+        const srcIdx = i * ratio;
+        const idxBefore = Math.floor(srcIdx);
+        const idxAfter = Math.min(inputFloat32.length - 1, Math.ceil(srcIdx));
+        const fraction = srcIdx - idxBefore;
+        const interp = inputFloat32[idxBefore] + fraction * (inputFloat32[idxAfter] - inputFloat32[idxBefore]);
+        const s = Math.max(-1, Math.min(1, interp));
+        out[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+      }
+      return out;
+    }
+
+    function handleServerMessage(data) {
+      if (data.type === "audio_metrics") {
+        updateAudioMetricsUI(data);
+      } else if (data.type === "pipeline_telemetry") {
+        updatePipelineTelemetryUI(data.telemetry);
+      } else if (data.type === "live_transcript") {
+        handleLiveTranscript(data);
+      } else if (data.type === "pong") {
+        const rtt = data.ts ? (Date.now() - Number(data.ts)) : "--";
+        document.getElementById("wsLatencyBadge").textContent = `Ping WS: ${rtt} ms`;
+      } else if (data.type === "meeting_stopped") {
+        if (data.metrics && data.metrics.telemetry) {
+          updatePipelineTelemetryUI(data.metrics.telemetry);
+        }
+        showRecordingSummary(data.metrics);
+      } else if (data.type === "error") {
+        const errBanner = document.getElementById("errorBanner");
+        if (errBanner) {
+          errBanner.textContent = `Pipeline Error: ${data.message || "Unknown error"}`;
+          errBanner.classList.remove("hidden");
+        }
+        stopRecording();
+      }
+    }
+
+    function updateAudioMetricsUI(data) {
+      const vadIndicator = document.getElementById("vadIndicator");
+      const teaBanner = document.getElementById("teaBreakBanner");
+
+      if (data.is_speech) {
+        vadIndicator.className = "px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 flex items-center gap-1.5 pulse-speaking shadow-lg shadow-emerald-950";
+        vadIndicator.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span>🗣️ SPEECH DETECTED</span>';
+      } else {
+        vadIndicator.className = "px-3 py-1 rounded-full text-xs font-bold bg-rose-500/10 text-rose-400 border border-rose-500/30 flex items-center gap-1.5";
+        vadIndicator.innerHTML = isMuted
+          ? '<span class="w-2 h-2 rounded-full bg-amber-400"></span><span>🔇 MUTED (SILENCE)</span>'
+          : '<span class="w-2 h-2 rounded-full bg-rose-500"></span><span>🤫 SILENCE</span>';
+      }
+
+      if (data.in_tea_break) teaBanner.classList.remove("hidden");
+      else teaBanner.classList.add("hidden");
+
+      document.getElementById("metricSpeechSec").textContent = `${Number(data.total_speech_s || 0).toFixed(2)}s`;
+      document.getElementById("metricContSilenceSec").textContent = `${Number(data.continuous_silence_s || 0).toFixed(2)}s`;
+      document.getElementById("metricTotalSilenceSec").textContent = `${Number(data.total_silence_s || 0).toFixed(2)}s`;
+      document.getElementById("metricTeaBreaks").textContent = data.tea_breaks ?? 0;
+      document.getElementById("pathBQueue").textContent = `${data.qsize ?? 0} frames`;
+      if (data.wav_duration_s !== undefined) {
+        document.getElementById("pathAStatus").textContent = `Writing (${data.wav_duration_s}s)`;
+      }
+    }
+
+    function updatePipelineTelemetryUI(telemetry) {
+      if (!telemetry) return;
+      if (telemetry.audio && Object.keys(telemetry.audio).length > 0) {
+        const a = telemetry.audio;
+        document.getElementById("metricSpeechSec").textContent = `${Number(a.total_speech_s || 0).toFixed(2)}s`;
+        document.getElementById("metricContSilenceSec").textContent = `${Number(a.continuous_silence_s || 0).toFixed(2)}s`;
+        document.getElementById("metricTotalSilenceSec").textContent = `${Number(a.total_silence_s || 0).toFixed(2)}s`;
+        document.getElementById("metricTeaBreaks").textContent = a.tea_breaks ?? 0;
+        document.getElementById("pathBQueue").textContent = `${a.qsize ?? 0} frames`;
+      }
+      if (telemetry.stt) {
+        const s = telemetry.stt;
+        document.getElementById("metricWireProtocol").textContent = s.wire_protocol || s.provider || "--";
+        document.getElementById("metricKeepAlives").textContent = s.keep_alive_count ?? 0;
+        document.getElementById("metricReconnects").textContent = s.reconnect_count ?? 0;
+      }
+      if (telemetry.parser) {
+        const p = telemetry.parser;
+        document.getElementById("metricMsgsParsed").textContent = p.messages_parsed ?? 0;
+        document.getElementById("metricDedupDropped").textContent = p.dedup_dropped ?? 0;
+        document.getElementById("metricTimeOffset").textContent = `${Number(p.time_offset_s || 0).toFixed(2)}s`;
+      }
+      if (telemetry.persistence) {
+        const db = telemetry.persistence;
+        const dbOnline = !!db.db_connected;
+        const dbEl = document.getElementById("metricDbStatus");
+        dbEl.textContent = dbOnline ? "Connected" : "Offline Fallback";
+        dbEl.className = dbOnline ? "text-emerald-400" : "text-amber-300";
+
+        const cState = db.circuit_state || "closed";
+        const cEl = document.getElementById("metricCircuitState");
+        cEl.textContent = cState;
+        cEl.className = cState === "closed"
+          ? "text-emerald-400 font-bold"
+          : (cState === "open" ? "text-rose-400 font-bold" : "text-amber-400 font-bold");
+
+        document.getElementById("metricPersistedWords").textContent = `${db.total_persisted ?? 0} / ${db.total_ingested ?? 0}`;
+        document.getElementById("metricPendingDb").textContent = db.pending_queue_size ?? 0;
+        document.getElementById("metricFallbackQueue").textContent = `${db.fallback_queue_size ?? 0} / 5000`;
+        document.getElementById("metricFlushBatches").textContent = db.flush_batches_count ?? 0;
+      }
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement("div");
+      div.innerText = str || "";
+      return div.innerHTML.replace(/'/g, "&#39;").replace(/"/g, "&quot;");
+    }
+
+    function handleLiveTranscript(data) {
+      const placeholder = document.getElementById("emptySubtitlesPlaceholder");
+      if (placeholder) placeholder.style.display = "none";
+
+      const finalizedContainer = document.getElementById("finalizedWordsContainer");
+      const interimContainer = document.getElementById("interimWordsContainer");
+      const subtitlesBox = document.getElementById("subtitlesBox");
+
+      if (data.language) {
+        const langBadge = document.getElementById("langBadge");
+        if (langBadge) {
+          langBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span><span>[${escapeHtml(data.language)} / English]</span>`;
+        }
+      }
+
+      if (data.is_final) {
+        if (interimContainer) interimContainer.textContent = "";
+
+        const words = (data.words && data.words.length) ? data.words : (data.text ? [{ word: data.text }] : []);
+        words.forEach(w => {
+          totalTranscribedWords++;
+          recordedWordObjects.push(w);
+          const wordSpan = document.createElement("span");
+          wordSpan.className = "group relative inline-block text-white mr-1.5 transition-all hover:text-cyan-300 cursor-default font-normal";
+
+          const startStr = (w.start !== undefined && w.start !== null) ? `${Number(w.start).toFixed(2)}s` : "";
+          const endStr = (w.end !== undefined && w.end !== null) ? `${Number(w.end).toFixed(2)}s` : "";
+          const confStr = w.confidence ? `${Math.round(w.confidence * 100)}%` : "100%";
+          const timeInfo = (startStr && endStr) ? `${startStr} - ${endStr} (${confStr})` : confStr;
+
+          wordSpan.innerHTML = `
+            ${escapeHtml(w.word)}
+            <span class="pointer-events-none absolute bottom-full mb-1 left-1/2 -translate-x-1/2 hidden group-hover:block bg-slate-800 border border-slate-700 text-cyan-300 text-[10px] font-mono px-2 py-0.5 rounded shadow-xl whitespace-nowrap z-30">
+              ${timeInfo}
+            </span>
+          `;
+          finalizedContainer.appendChild(wordSpan);
+        });
+
+        document.getElementById("wordCountText").textContent = `${totalTranscribedWords} words transcribed`;
+      } else {
+        if (interimContainer) {
+          interimContainer.textContent = ` ${data.text || ""}`;
+        }
+      }
+
+      if (subtitlesBox) {
+        subtitlesBox.scrollTop = subtitlesBox.scrollHeight;
+      }
+    }
+
+    function copyTranscriptText() {
+      const txt = recordedWordObjects.map(w => w.word).join(" ");
+      if (!txt) return;
+      navigator.clipboard.writeText(txt);
+    }
+
+    function downloadTranscriptJson() {
+      const blob = new Blob([JSON.stringify({ meeting_id: activeMeetingId, words: recordedWordObjects }, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${activeMeetingId}_words.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function updateVolumeMeter(db) {
+      const clamped = Math.max(-60, Math.min(0, db));
+      const percentage = ((clamped + 60) / 60) * 100;
+      document.getElementById("volumeBar").style.width = `${percentage}%`;
+      document.getElementById("volumeDbText").textContent = `${db} dB`;
+    }
+
+    function drawWaveform() {
+      if (!analyser) return;
+      const bufferLength = analyser.frequencyBinCount;
+      const dataArray = new Uint8Array(bufferLength);
+
+      function render() {
+        animationId = requestAnimationFrame(render);
+        analyser.getByteTimeDomainData(dataArray);
+
+        canvasCtx.fillStyle = "rgb(2, 6, 23)";
+        canvasCtx.fillRect(0, 0, waveformCanvas.width, waveformCanvas.height);
+
+        canvasCtx.lineWidth = 2;
+        canvasCtx.strokeStyle = isMuted ? "#f59e0b" : "#38bdf8";
+        canvasCtx.beginPath();
+
+        const sliceWidth = waveformCanvas.width * 1.0 / bufferLength;
+        let x = 0;
+
+        for (let i = 0; i < bufferLength; i++) {
+          const v = dataArray[i] / 128.0;
+          const y = v * (waveformCanvas.height / 2);
+          if (i === 0) canvasCtx.moveTo(x, y);
+          else canvasCtx.lineTo(x, y);
+          x += sliceWidth;
+        }
+
+        canvasCtx.lineTo(waveformCanvas.width, waveformCanvas.height / 2);
+        canvasCtx.stroke();
+      }
+      render();
+    }
+
+    async function releaseMicrophoneResources() {
+      isStreaming = false;
+      isMuted = false;
+      wavStreamCancelFlag = true;
+      isWavStreaming = false;
+
+      if (telemetryTimer) {
+        clearInterval(telemetryTimer);
+        telemetryTimer = null;
+      }
+
+      if (animationId) {
+        cancelAnimationFrame(animationId);
+        animationId = null;
+      }
+
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(t => t.stop());
+        mediaStream = null;
+      }
+
+      if (scriptProcessor) {
+        scriptProcessor.disconnect();
+        scriptProcessor = null;
+      }
+
+      if (audioContext && audioContext.state !== "closed") {
+        await audioContext.close();
+      }
+    }
+
+    function resetButtonsToIdle() {
+      document.getElementById("startBtn").disabled = false;
+      document.getElementById("startBtn").className = "flex-1 min-w-[170px] bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-medium py-2.5 px-4 rounded-xl shadow-lg shadow-emerald-900/30 transition-all flex items-center justify-center gap-2 cursor-pointer text-sm";
+      document.getElementById("muteBtn").disabled = true;
+      document.getElementById("muteBtn").className = "bg-slate-800 text-slate-500 font-medium py-2.5 px-4 rounded-xl transition-all flex items-center justify-center gap-2 cursor-not-allowed text-sm border border-slate-700/60";
+      document.getElementById("muteBtnText").textContent = "Mute (Sim Tea-Break)";
+      document.getElementById("stopBtn").disabled = true;
+      document.getElementById("stopBtn").className = "flex-1 min-w-[140px] bg-slate-800 text-slate-500 font-medium py-2.5 px-4 rounded-xl cursor-not-allowed text-sm flex items-center justify-center gap-2";
+      document.getElementById("streamWavBtn").disabled = false;
+      document.getElementById("pingWsBtn").disabled = true;
+      document.getElementById("flushDbBtn").disabled = true;
+      document.getElementById("refreshTelemetryBtn").disabled = true;
+      document.getElementById("vadIndicator").className = "px-3 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-400 flex items-center gap-1.5";
+      document.getElementById("vadIndicator").innerHTML = '<span class="w-2 h-2 rounded-full bg-slate-500"></span><span>STOPPED</span>';
+      document.getElementById("pathAStatus").textContent = "Completed";
+      document.getElementById("pathAStatus").className = "text-slate-400";
+    }
+
+    async function stopRecording() {
+      await releaseMicrophoneResources();
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "stop" }));
+      }
+      resetButtonsToIdle();
+    }
+
+    function showRecordingSummary(metrics) {
+      if (!metrics) return;
+      document.getElementById("recordingResultCard").classList.remove("hidden");
+      document.getElementById("resWavPath").textContent = metrics.path || metrics.wav_path;
+      document.getElementById("resDuration").textContent = `${metrics.duration_s || 0} seconds`;
+      document.getElementById("resSpeechSilence").textContent = `${metrics.total_speech_s || 0}s / ${metrics.total_silence_s || 0}s`;
+      document.getElementById("resTotalWords").textContent = metrics.total_words !== undefined ? metrics.total_words : totalTranscribedWords;
+      document.getElementById("resPersistedWords").textContent = `${metrics.persisted_words ?? 0} DB`;
+      document.getElementById("resFileSize").textContent = `${((metrics.size_bytes || 0) / 1024).toFixed(1)} KB`;
+
+      const filename = (metrics.path || metrics.wav_path || "").split("/").pop().split("\\").pop();
+      if (filename) {
+        const audioUrl = `/audio/recording/${encodeURIComponent(filename)}?t=${Date.now()}`;
+        document.getElementById("audioPlayback").src = audioUrl;
+        const dlLink = document.getElementById("downloadWavLink");
+        dlLink.href = `/audio/recording/${encodeURIComponent(filename)}`;
+        dlLink.download = filename;
+      }
+    }
+
+    async function inspectMongoMeeting() {
+      const panel = document.getElementById("dbInspectorPanel");
+      panel.classList.remove("hidden");
+      panel.textContent = `Fetching /api/meetings/${activeMeetingId} ...`;
+      try {
+        const res = await fetch(`/api/meetings/${encodeURIComponent(activeMeetingId)}`);
+        const data = await res.json();
+        if (!res.ok) {
+          panel.textContent = `HTTP ${res.status}: ${JSON.stringify(data, null, 2)}`;
+          return;
+        }
+        panel.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        panel.textContent = "Failed to inspect MongoDB meeting document: " + err.message;
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // Phase 3: Speaker Diarization
+    // -----------------------------------------------------------------------
+
+    function hashColor(str) {
+      let hash = 0;
+      for (let i = 0; i < str.length; i++) {
+        hash = str.charCodeAt(i) + ((hash << 5) - hash);
+      }
+      const hue = Math.abs(hash) % 360;
+      return `hsl(${hue}, 70%, 55%)`;
+    }
+
+    function formatSec(seconds) {
+      const mins = Math.floor(seconds / 60);
+      const secs = Math.floor(seconds % 60);
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    async function runDiarization() {
+      const btn = document.getElementById("runDiarizeBtn");
+      const badge = document.getElementById("diarizeStatusBadge");
+      const output = document.getElementById("diarizedOutput");
+      const summaryEl = document.getElementById("diarizedSpeakerSummary");
+      const blocksEl = document.getElementById("diarizedTranscriptBlocks");
+
+      const missingBanner = document.getElementById("diarizeMissingVoiceBanner");
+      if (missingBanner) {
+        missingBanner.classList.add("hidden");
+        missingBanner.textContent = "";
+      }
+      summaryEl.innerHTML = "";
+      blocksEl.innerHTML = "";
+
+      const mid = document.getElementById("meetingIdInput").value.trim() || activeMeetingId;
+      const modeVal = document.getElementById("expectedSpeakersSelect")?.value || "";
+      const diarizeParams = new URLSearchParams();
+      if (modeVal === "custom") {
+        const minSp = Number(document.getElementById("minSpeakersInput")?.value || 1);
+        const maxSp = Number(document.getElementById("maxSpeakersInput")?.value || 4);
+        if (minSp < 1 || maxSp < 1 || minSp > 20 || maxSp > 20 || minSp > maxSp) {
+          badge.textContent = "Invalid Range";
+          badge.className = "text-xs font-mono bg-rose-950 text-rose-300 border border-rose-800 px-2 py-0.5 rounded";
+          output.classList.remove("hidden");
+          blocksEl.innerHTML = `<div class="text-rose-400 text-xs font-mono">Invalid speaker range: Min (${minSp}) must be <= Max (${maxSp}) between 1 and 20.</div>`;
+          return;
+        }
+        diarizeParams.set("min_speakers", String(minSp));
+        diarizeParams.set("max_speakers", String(maxSp));
+      } else if (modeVal) {
+        diarizeParams.set("num_speakers", modeVal);
+      }
+
+      btn.disabled = true;
+      btn.className = "flex-1 min-w-[200px] bg-slate-800 text-slate-500 font-medium py-2.5 px-4 rounded-xl cursor-not-allowed text-sm flex items-center justify-center gap-2";
+      badge.textContent = "Processing...";
+      badge.className = "text-xs font-mono bg-amber-950 text-amber-300 border border-amber-800 px-2 py-0.5 rounded animate-pulse";
+
+      const qs = diarizeParams.toString();
+      const diarizeUrl = qs
+        ? `/api/meetings/${encodeURIComponent(mid)}/diarize?${qs}`
+        : `/api/meetings/${encodeURIComponent(mid)}/diarize`;
+
+      try {
+        if (!directorsCache.length) {
+          await loadDirectorsList();
+        }
+        const res = await fetch(diarizeUrl, {
+          method: "POST",
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          badge.textContent = "Error";
+          badge.className = "text-xs font-mono bg-rose-950 text-rose-300 border border-rose-800 px-2 py-0.5 rounded";
+          output.classList.remove("hidden");
+          blocksEl.innerHTML =
+            `<div class="text-rose-400 text-xs font-mono">${escapeHtml(data.detail || JSON.stringify(data))}</div>`;
+          return;
+        }
+
+        badge.textContent = `${data.speaker_segments_count || 0} segments`;
+        badge.className = "text-xs font-mono bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded";
+        output.classList.remove("hidden");
+
+        const missingVoiceDirs = directorsCache.filter(d => d.is_active !== false && !d.has_voice_embedding);
+        if (missingBanner && missingVoiceDirs.length > 0) {
+          const namesPreview = missingVoiceDirs.map(d => `${d.name} (${d.designation})`).join(", ");
+          missingBanner.innerHTML = `<i class="fa-solid fa-triangle-exclamation mr-1.5"></i><strong>${missingVoiceDirs.length} director(s) have no enrolled voiceprint yet:</strong> ${escapeHtml(namesPreview)}. Record 8s voice samples above so Pyannote can name them automatically.`;
+          missingBanner.classList.remove("hidden");
+        }
+
+        // Render speaker summary with turns and average confidence badges
+        const segments = data.speaker_segments || [];
+        const speakerMap = {};
+        segments.forEach(seg => {
+          const sid = seg.speaker_id || "Unknown";
+          if (!speakerMap[sid]) speakerMap[sid] = { talk: 0, turns: 0, confSum: 0, confCount: 0 };
+          speakerMap[sid].talk += Math.max(0, (seg.end || 0) - (seg.start || 0));
+          speakerMap[sid].turns += 1;
+          if (seg.confidence !== undefined && seg.confidence !== null) {
+            speakerMap[sid].confSum += Number(seg.confidence);
+            speakerMap[sid].confCount += 1;
+          }
+        });
+
+        let summaryHtml = '<div class="text-[11px] text-slate-500 uppercase tracking-wider mb-1">Speaker Summary</div>';
+        for (const [name, stats] of Object.entries(speakerMap)) {
+          const color = hashColor(name);
+          const avgConf = stats.confCount > 0 ? stats.confSum / stats.confCount : null;
+          const confPct = avgConf !== null ? Math.round(avgConf * 100) : null;
+          const confCls = confPct === null
+            ? "bg-slate-800 text-slate-400"
+            : confPct >= 75
+              ? "bg-emerald-950 text-emerald-300 border border-emerald-800/80"
+              : confPct >= 52
+                ? "bg-cyan-950 text-cyan-300 border border-cyan-800/80"
+                : "bg-amber-950 text-amber-300 border border-amber-800/80";
+          const confBadge = confPct !== null ? `<span class="text-[10px] px-1.5 py-0.5 rounded ${confCls}">${confPct}% conf</span>` : "";
+          summaryHtml += `<div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${color}"></span>
+              <span class="text-slate-200">${escapeHtml(name)}</span>
+            </span>
+            <span class="flex items-center gap-2 text-slate-400">
+              <span>${stats.talk.toFixed(1)}s · ${stats.turns} turns</span>
+              ${confBadge}
+            </span>
+          </div>`;
+        }
+        summaryEl.innerHTML = summaryHtml;
+
+        // Render diarized transcript blocks (or fallback to raw speaker_segments if no STT words)
+        const blocks = data.diarized_transcript || [];
+        if (blocks.length === 0 && segments.length > 0) {
+          let segHtml = '<div class="text-[11px] font-mono text-amber-300 mb-2">No STT words recorded for this clip — showing detected Pyannote speaker turns:</div>';
+          segments.forEach(seg => {
+            const name = seg.speaker_id || "Unknown";
+            const color = hashColor(name);
+            const confStr = seg.confidence !== undefined && seg.confidence !== null ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-cyan-300">${Math.round(seg.confidence * 100)}% conf</span>` : "";
+            segHtml += `<div class="border-l-4 pl-3 py-1.5" style="border-color:${color}">
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <span class="font-semibold" style="color:${color}">${escapeHtml(name)}</span>
+                <span class="text-slate-500 font-mono">[${formatSec(seg.start)} - ${formatSec(seg.end)}]</span>
+                ${confStr}
+              </div>
+            </div>`;
+          });
+          blocksEl.innerHTML = segHtml;
+        } else if (blocks.length === 0) {
+          blocksEl.innerHTML = '<div class="text-slate-500 text-xs italic">No speech segments detected.</div>';
+        } else {
+          let blocksHtml = "";
+          blocks.forEach(block => {
+            const spName = block.speaker_name || "Unknown";
+            const color = hashColor(spName);
+            const spStats = speakerMap[spName];
+            const blockConfPct = spStats && spStats.confCount > 0 ? Math.round((spStats.confSum / spStats.confCount) * 100) : null;
+            const blockConfBadge = blockConfPct !== null
+              ? `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300">${blockConfPct}%</span>`
+              : "";
+            blocksHtml += `<div class="border-l-4 pl-3 py-1.5" style="border-color:${color}">
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <span class="font-semibold" style="color:${color}">${escapeHtml(spName)}</span>
+                <span class="text-slate-500 font-mono">[${escapeHtml(block.start_time)} - ${escapeHtml(block.end_time)}]</span>
+                ${blockConfBadge}
+              </div>
+              <div class="text-sm text-slate-200 mt-0.5">${escapeHtml(block.text)}</div>
+            </div>`;
+          });
+          blocksEl.innerHTML = blocksHtml;
+        }
+      } catch (err) {
+        badge.textContent = "Failed";
+        badge.className = "text-xs font-mono bg-rose-950 text-rose-300 border border-rose-800 px-2 py-0.5 rounded";
+        output.classList.remove("hidden");
+        document.getElementById("diarizedTranscriptBlocks").innerHTML =
+          `<div class="text-rose-400 text-xs font-mono">Network error: ${escapeHtml(err.message)}</div>`;
+      } finally {
+        btn.disabled = false;
+        btn.className = "flex-1 min-w-[200px] bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-500 hover:to-purple-500 text-white font-medium py-2.5 px-4 rounded-xl shadow-lg shadow-violet-900/30 transition-all flex items-center justify-center gap-2 cursor-pointer text-sm";
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // Phase 3.2: Director Voice Enrollment & Verification
+    // -----------------------------------------------------------------------
+    let recordedEnrollWavBlob = null;
+    let directorsCache = [];
+
+    function onSpeakersModeChanged() {
+      const val = document.getElementById("expectedSpeakersSelect")?.value || "";
+      const customBox = document.getElementById("customSpeakersRange");
+      if (customBox) {
+        customBox.classList.toggle("hidden", val !== "custom");
+      }
+    }
+
+    function onDirectorSelectChanged() {
+      const directorId = document.getElementById("directorSelect").value;
+      const hasDir = !!directorId;
+      const selected = directorsCache.find(d => (d._id || d.id) === directorId);
+      const hasVoice = !!(selected && selected.has_voice_embedding);
+      document.getElementById("deleteDirectorBtn").disabled = !hasDir;
+      document.getElementById("resetDirectorVoiceBtn").disabled = !(hasDir && hasVoice);
+      const blendWrap = document.getElementById("blendExistingContainer");
+      const blendChk = document.getElementById("blendExistingToggle");
+      if (blendWrap) {
+        blendWrap.classList.toggle("hidden", !(hasDir && hasVoice));
+        if (!(hasDir && hasVoice) && blendChk) blendChk.checked = false;
+      }
+    }
+
+    function renderDirectorsDirectory(directors) {
+      const container = document.getElementById("directorsDirectoryList");
+      if (!container) return;
+      if (!directors.length) {
+        container.innerHTML = '<span class="text-slate-500 italic col-span-2">No directors added yet.</span>';
+        return;
+      }
+      container.innerHTML = directors.map(d => {
+        const id = d._id || d.id;
+        const hasVoice = !!d.has_voice_embedding;
+        const cardCls = hasVoice
+          ? "border-emerald-800/80 bg-emerald-950/30 text-emerald-100"
+          : "border-amber-800/60 bg-slate-950 text-slate-200";
+        const statusPill = hasVoice
+          ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800">Enrolled</span>'
+          : '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800">Needs Voice</span>';
+        return `
+          <div class="flex flex-col gap-2 border ${cardCls} rounded-xl p-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <button type="button" onclick="selectDirectorById('${escapeHtml(id)}')" class="text-left hover:underline cursor-pointer truncate">
+                <span class="font-semibold">${escapeHtml(d.name)}</span>
+                <span class="text-slate-400">(${escapeHtml(d.designation)})</span>
+              </button>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${statusPill}
+                <button type="button" onclick="deleteDirectorById('${escapeHtml(id)}')" title="Delete director" class="text-rose-400 hover:text-rose-300 cursor-pointer px-1"><i class="fa-solid fa-xmark"></i></button>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" onclick="recordAndEnrollDirectorSample('${escapeHtml(id)}', 8)" class="flex-1 bg-amber-950 hover:bg-amber-900 text-amber-200 border border-amber-700/70 px-2 py-1 rounded-lg cursor-pointer text-[11px] flex items-center justify-center gap-1">
+                <i class="fa-solid fa-microphone"></i>
+                <span>Record Voice Sample (8s)</span>
+              </button>
+              ${hasVoice ? `<button type="button" onclick="recordAndVerifyDirectorSample('${escapeHtml(id)}', 6)" class="bg-indigo-950 hover:bg-indigo-900 text-indigo-200 border border-indigo-800/70 px-2 py-1 rounded-lg cursor-pointer text-[11px]">Verify Voice</button>` : ""}
+              ${hasVoice ? `<button type="button" onclick="resetDirectorVoiceById('${escapeHtml(id)}')" title="Clear voiceprint" class="bg-slate-900 hover:bg-slate-800 text-amber-300 border border-slate-700 px-2 py-1 rounded-lg cursor-pointer"><i class="fa-solid fa-eraser"></i></button>` : ""}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function recordAndEnrollDirectorSample(directorId, durationSec = 8) {
+      await recordEnrollSample(durationSec, directorId, "enroll");
+    }
+
+    async function recordAndVerifyDirectorSample(directorId, durationSec = 6) {
+      await recordEnrollSample(durationSec, directorId, "verify");
+    }
+
+    function selectDirectorById(directorId) {
+      const sel = document.getElementById("directorSelect");
+      sel.value = directorId;
+      onDirectorSelectChanged();
+    }
+
+    async function loadDirectorsList() {
+      const sel = document.getElementById("directorSelect");
+      const currentVal = sel.value;
+      try {
+        const res = await fetch("/api/directors");
+        if (!res.ok) return;
+        const directors = await res.json();
+        directorsCache = directors;
+        sel.innerHTML = '<option value="">-- Select Director --</option>';
+        directors.forEach(d => {
+          const id = d._id || d.id;
+          const hasVoice = !!d.has_voice_embedding;
+          const opt = document.createElement("option");
+          opt.value = id;
+          opt.textContent = `${d.name} (${d.designation})${hasVoice ? " [Enrolled]" : " [No Voice]"}`;
+          sel.appendChild(opt);
+        });
+        if (currentVal && directors.some(d => (d._id || d.id) === currentVal)) {
+          sel.value = currentVal;
+        }
+        renderDirectorsDirectory(directors);
+        onDirectorSelectChanged();
+      } catch (err) {
+        console.warn("Could not load directors:", err);
+      }
+    }
+
+    function onEnrollWavFileSelected() {
+      const input = document.getElementById("enrollWavFileInput");
+      const panel = document.getElementById("enrollResultPanel");
+      const badge = document.getElementById("enrollStatusBadge");
+      const file = input && input.files && input.files[0];
+      if (!file) return;
+      recordedEnrollWavBlob = file;
+      document.getElementById("enrollVoiceBtn").disabled = false;
+      document.getElementById("verifyVoiceBtn").disabled = false;
+      badge.textContent = `.WAV Loaded (${(file.size / 1024).toFixed(1)} KB)`;
+      badge.className = "text-xs font-mono bg-cyan-950 text-cyan-300 border border-cyan-800 px-2 py-0.5 rounded";
+      panel.classList.remove("hidden");
+      panel.innerHTML = `<span class="text-cyan-300">Selected .WAV file: ${escapeHtml(file.name)}. Click Enroll or Verify.</span>`;
+    }
+
+    async function resetDirectorVoiceById(directorId) {
+      const panel = document.getElementById("enrollResultPanel");
+      const badge = document.getElementById("enrollStatusBadge");
+      const target = directorsCache.find(d => (d._id || d.id) === directorId);
+      const label = target ? `${target.name} (${target.designation})` : directorId;
+      if (!confirm(`Clear saved voice embedding for ${label}?`)) return;
+      try {
+        const res = await fetch(`/api/directors/${encodeURIComponent(directorId)}/voice`, { method: "DELETE" });
+        const data = await res.json();
+        panel.classList.remove("hidden");
+        if (!res.ok) {
+          panel.innerHTML = `<span class="text-rose-400">${escapeHtml(data.detail || JSON.stringify(data))}</span>`;
+          return;
+        }
+        badge.textContent = "Voice Cleared";
+        badge.className = "text-xs font-mono bg-amber-950 text-amber-300 border border-amber-800 px-2 py-0.5 rounded";
+        panel.innerHTML = `<span class="text-amber-300">Cleared voiceprint for ${escapeHtml(label)}. Record a fresh sample to re-enroll.</span>`;
+        await loadDirectorsList();
+      } catch (err) {
+        panel.classList.remove("hidden");
+        panel.innerHTML = `<span class="text-rose-400">Error clearing voice: ${escapeHtml(err.message)}</span>`;
+      }
+    }
+
+    async function resetDirectorVoice() {
+      const directorId = document.getElementById("directorSelect").value;
+      if (!directorId) return;
+      await resetDirectorVoiceById(directorId);
+    }
+
+    async function deleteDirectorById(directorId) {
+      const panel = document.getElementById("enrollResultPanel");
+      const badge = document.getElementById("enrollStatusBadge");
+      const target = directorsCache.find(d => (d._id || d.id) === directorId);
+      const label = target ? `${target.name} (${target.designation})` : directorId;
+      if (!confirm(`Permanently delete director profile ${label}?`)) return;
+      try {
+        const res = await fetch(`/api/directors/${encodeURIComponent(directorId)}`, { method: "DELETE" });
+        const data = await res.json();
+        panel.classList.remove("hidden");
+        if (!res.ok) {
+          panel.innerHTML = `<span class="text-rose-400">${escapeHtml(data.detail || JSON.stringify(data))}</span>`;
+          return;
+        }
+        if (document.getElementById("directorSelect").value === directorId) {
+          document.getElementById("directorSelect").value = "";
+        }
+        badge.textContent = "Director Deleted";
+        badge.className = "text-xs font-mono bg-rose-950 text-rose-300 border border-rose-800 px-2 py-0.5 rounded";
+        panel.innerHTML = `<span class="text-rose-300">Deleted director ${escapeHtml(label)}.</span>`;
+        await loadDirectorsList();
+      } catch (err) {
+        panel.classList.remove("hidden");
+        panel.innerHTML = `<span class="text-rose-400">Error deleting director: ${escapeHtml(err.message)}</span>`;
+      }
+    }
+
+    async function deleteDirectorProfile() {
+      const directorId = document.getElementById("directorSelect").value;
+      if (!directorId) return;
+      await deleteDirectorById(directorId);
+    }
+
+    async function createDirectorProfile() {
+      const name = document.getElementById("newDirectorName").value.trim();
+      const designation = document.getElementById("newDirectorDesignation").value.trim();
+      const panel = document.getElementById("enrollResultPanel");
+      const badge = document.getElementById("enrollStatusBadge");
+      if (name.length < 2 || designation.length < 2) {
+        panel.classList.remove("hidden");
+        panel.innerHTML = '<span class="text-rose-400">Enter both Name and Designation (min 2 chars).</span>';
+        return;
+      }
+
+      try {
+        const res = await fetch("/api/directors", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, designation, is_active: true }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          panel.classList.remove("hidden");
+          panel.innerHTML = `<span class="text-rose-400">${escapeHtml(data.detail || JSON.stringify(data))}</span>`;
+          return;
+        }
+        document.getElementById("newDirectorName").value = "";
+        document.getElementById("newDirectorDesignation").value = "";
+        await loadDirectorsList();
+        document.getElementById("directorSelect").value = data._id || data.id;
+        badge.textContent = "Director Added";
+        badge.className = "text-xs font-mono bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded";
+        panel.classList.remove("hidden");
+        panel.innerHTML = `<span class="text-emerald-300">Created director: ${escapeHtml(data.name)} (${escapeHtml(data.designation)})</span>`;
+      } catch (err) {
+        panel.classList.remove("hidden");
+        panel.innerHTML = `<span class="text-rose-400">Error: ${escapeHtml(err.message)}</span>`;
+      }
+    }
+
+    function encodeWavBlob(int16Samples, sampleRate) {
+      const dataSize = int16Samples.length * 2;
+      const buffer = new ArrayBuffer(44 + dataSize);
+      const view = new DataView(buffer);
+      const writeStr = (offset, str) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+      };
+      writeStr(0, "RIFF");
+      view.setUint32(4, 36 + dataSize, true);
+      writeStr(8, "WAVE");
+      writeStr(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, "data");
+      view.setUint32(40, dataSize, true);
+      for (let i = 0; i < int16Samples.length; i++) {
+        view.setInt16(44 + i * 2, int16Samples[i], true);
+      }
+      return new Blob([buffer], { type: "audio/wav" });
+    }
+
+    async function recordEnrollSample(durationSec = 8, targetDirectorId = null, autoAction = null) {
+      const btn = document.getElementById("recordSampleBtn");
+      const btnTxt = document.getElementById("recordSampleBtnText");
+      const badge = document.getElementById("enrollStatusBadge");
+      const panel = document.getElementById("enrollResultPanel");
+      const monitor = document.getElementById("enrollCaptureMonitor");
+      const promptEl = document.getElementById("enrollGuidancePrompt");
+      const countdownBadge = document.getElementById("enrollCountdownBadge");
+      const levelBar = document.getElementById("enrollLevelBar");
+      const levelDb = document.getElementById("enrollLevelDb");
+
+      if (targetDirectorId) {
+        selectDirectorById(targetDirectorId);
+      }
+      const activeDirectorId = document.getElementById("directorSelect").value;
+      const targetDir = directorsCache.find(d => (d._id || d.id) === activeDirectorId);
+
+      if (autoAction && !activeDirectorId) {
+        panel.classList.remove("hidden");
+        panel.innerHTML = '<span class="text-amber-300">Please add or select a Director first before recording.</span>';
+        return;
+      }
+
+      btn.disabled = true;
+      recordedEnrollWavBlob = null;
+      document.getElementById("enrollVoiceBtn").disabled = true;
+      document.getElementById("verifyVoiceBtn").disabled = true;
+
+      let stream = null;
+      let ctx = null;
+      let proc = null;
+
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: getMicAudioConstraints(),
+        });
+        ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const src = ctx.createMediaStreamSource(stream);
+        proc = ctx.createScriptProcessor(4096, 1, 1);
+        const chunks = [];
+        let maxAbsSample = 0;
+        const inputSr = ctx.sampleRate;
+
+        if (monitor) {
+          const speakerHint = targetDir ? ` (${escapeHtml(targetDir.name)})` : "";
+          promptEl.innerHTML = `<i class="fa-solid fa-comment-dots mr-1.5"></i>Read aloud normally in Hindi/English for ${durationSec} seconds${speakerHint}`;
+          countdownBadge.textContent = `${durationSec}s`;
+          monitor.classList.remove("hidden");
+        }
+
+        proc.onaudioprocess = (ev) => {
+          const f32 = ev.inputBuffer.getChannelData(0);
+          let sumSq = 0;
+          for (let i = 0; i < f32.length; i++) {
+            const v = f32[i];
+            sumSq += v * v;
+            const abs = Math.abs(v);
+            if (abs > maxAbsSample) maxAbsSample = abs;
+          }
+          const rms = Math.sqrt(sumSq / f32.length);
+          const db = Math.max(-60, Math.round(20 * Math.log10(rms + 1e-6)));
+          if (levelBar && levelDb) {
+            const pct = Math.max(0, Math.min(100, ((db + 60) / 60) * 100));
+            levelBar.style.width = `${pct.toFixed(0)}%`;
+            levelDb.textContent = `${db} dB`;
+          }
+          chunks.push(float32ToInt16(f32));
+        };
+        src.connect(proc);
+        proc.connect(ctx.destination);
+
+        badge.textContent = `Recording ${durationSec}s...`;
+        badge.className = "text-xs font-mono bg-rose-950 text-rose-300 border border-rose-800 px-2 py-0.5 rounded animate-pulse";
+
+        for (let rem = durationSec; rem > 0; rem--) {
+          btnTxt.textContent = `Speak (${rem}s)...`;
+          if (countdownBadge) countdownBadge.textContent = `${rem}s`;
+          await new Promise(r => setTimeout(r, 1000));
+        }
+
+        const totalLen = chunks.reduce((acc, c) => acc + c.length, 0);
+        const merged = new Int16Array(totalLen);
+        let offset = 0;
+        for (const c of chunks) {
+          merged.set(c, offset);
+          offset += c.length;
+        }
+        const wavInput = document.getElementById("enrollWavFileInput");
+        if (wavInput) wavInput.value = "";
+        recordedEnrollWavBlob = encodeWavBlob(merged, inputSr);
+
+        document.getElementById("enrollVoiceBtn").disabled = false;
+        document.getElementById("verifyVoiceBtn").disabled = false;
+        const levelHint = maxAbsSample < 0.015
+          ? ' <span class="text-amber-300">(Warning: very quiet mic signal detected — speak closer to mic)</span>'
+          : ` (Peak ${(maxAbsSample * 100).toFixed(0)}%)`;
+        badge.textContent = `Sample Ready (${(recordedEnrollWavBlob.size / 1024).toFixed(1)} KB)`;
+        badge.className = "text-xs font-mono bg-cyan-950 text-cyan-300 border border-cyan-800 px-2 py-0.5 rounded";
+        panel.classList.remove("hidden");
+        panel.innerHTML = `<span class="text-cyan-300">Captured ${durationSec}s ${inputSr}Hz Mono WAV sample${levelHint}.</span>`;
+
+        if (autoAction && activeDirectorId) {
+          await submitVoiceSample(autoAction);
+        }
+      } catch (err) {
+        badge.textContent = "Mic Error";
+        badge.className = "text-xs font-mono bg-rose-950 text-rose-300 border border-rose-800 px-2 py-0.5 rounded";
+        panel.classList.remove("hidden");
+        panel.innerHTML = `<span class="text-rose-400">Microphone error: ${escapeHtml(err.message)}</span>`;
+      } finally {
+        if (proc) proc.disconnect();
+        if (stream) stream.getTracks().forEach(t => t.stop());
+        if (ctx && ctx.state !== "closed") await ctx.close();
+        if (monitor) monitor.classList.add("hidden");
+        if (levelBar) levelBar.style.width = "0%";
+        if (levelDb) levelDb.textContent = "-∞ dB";
+        btn.disabled = false;
+        btnTxt.textContent = "Record (8s)";
+      }
+    }
+
+    async function submitVoiceSample(action) {
+      const directorId = document.getElementById("directorSelect").value;
+      const panel = document.getElementById("enrollResultPanel");
+      const badge = document.getElementById("enrollStatusBadge");
+      if (!directorId) {
+        panel.classList.remove("hidden");
+        panel.innerHTML = '<span class="text-amber-300">Please select a Director first.</span>';
+        return;
+      }
+      if (!recordedEnrollWavBlob) {
+        panel.classList.remove("hidden");
+        panel.innerHTML = '<span class="text-amber-300">Please record a voice sample or pick an audio file first.</span>';
+        return;
+      }
+
+      const blendChecked = !!document.getElementById("blendExistingToggle")?.checked;
+      const endpoint = action === "verify"
+        ? `/api/directors/${encodeURIComponent(directorId)}/verify-voice`
+        : `/api/directors/${encodeURIComponent(directorId)}/enroll-voice${blendChecked ? "?blend_existing=true" : ""}`;
+
+      const formData = new FormData();
+      const uploadName = (recordedEnrollWavBlob && recordedEnrollWavBlob.name) || "sample.wav";
+      formData.append("file", recordedEnrollWavBlob, uploadName);
+
+      badge.textContent = action === "verify" ? "Verifying..." : "Enrolling...";
+      badge.className = "text-xs font-mono bg-amber-950 text-amber-300 border border-amber-800 px-2 py-0.5 rounded animate-pulse";
+
+      try {
+        const res = await fetch(endpoint, { method: "POST", body: formData });
+        const data = await res.json();
+        panel.classList.remove("hidden");
+        if (!res.ok) {
+          badge.textContent = res.status === 409 ? "Re-Enroll Needed" : "Rejected";
+          badge.className = "text-xs font-mono bg-rose-950 text-rose-300 border border-rose-800 px-2 py-0.5 rounded";
+          panel.innerHTML = `<span class="text-rose-400">${escapeHtml(data.detail || JSON.stringify(data))}</span>`;
+          return;
+        }
+
+        if (action === "verify") {
+          const ok = !!data.verified;
+          const ambig = !!data.is_ambiguous;
+          badge.textContent = ambig
+            ? `Ambiguous (${data.score.toFixed(2)})`
+            : ok
+              ? `Verified (${data.score.toFixed(2)})`
+              : `Mismatch (${data.score.toFixed(2)})`;
+          badge.className = ambig
+            ? "text-xs font-mono bg-amber-950 text-amber-300 border border-amber-800 px-2 py-0.5 rounded"
+            : ok
+              ? "text-xs font-mono bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded"
+              : "text-xs font-mono bg-rose-950 text-rose-300 border border-rose-800 px-2 py-0.5 rounded";
+          const ambigHtml = ambig
+            ? '<span class="inline-block bg-amber-950 text-amber-300 border border-amber-700 px-1.5 py-0.5 rounded text-[10px]">Ambiguous: close runner-up</span>'
+            : '<span class="inline-block bg-emerald-950/70 text-emerald-300 border border-emerald-800 px-1.5 py-0.5 rounded text-[10px]">Clear Margin</span>';
+          panel.innerHTML = `
+            <div class="flex flex-wrap items-center gap-2">Target: <span class="text-cyan-300">${escapeHtml(data.name)}</span> | Score: <span class="font-bold text-white">${data.score.toFixed(4)}</span> (threshold ${data.threshold}) ${ambigHtml}</div>
+            <div>Best Match: <span class="text-emerald-300">${escapeHtml(data.best_match_label)}</span> (${data.best_match_score.toFixed(4)}) · Speech ${data.speech_duration_s}s</div>
+          `;
+        } else {
+          badge.textContent = `Enrolled (${data.embedding_dim}-dim)`;
+          badge.className = "text-xs font-mono bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded";
+          const blendNote = data.blended_with_existing ? " · Blended with previous sample" : "";
+          panel.innerHTML = `<span class="text-emerald-300">Enrolled ${escapeHtml(data.name)} (${escapeHtml(data.designation)}) — ${data.speech_duration_s}s clean speech, ${data.embedding_dim}-dim vector saved${blendNote}.</span>`;
+          await loadDirectorsList();
+          document.getElementById("directorSelect").value = directorId;
+          onDirectorSelectChanged();
+        }
+      } catch (err) {
+        badge.textContent = "Error";
+        badge.className = "text-xs font-mono bg-rose-950 text-rose-300 border border-rose-800 px-2 py-0.5 rounded";
+        panel.classList.remove("hidden");
+        panel.innerHTML = `<span class="text-rose-400">Request error: ${escapeHtml(err.message)}</span>`;
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // Phase 4: Corporate & Banking Glossary + MoM Export & Download
+    // -----------------------------------------------------------------------
+
+    async function loadGlossaryRules() {
+      const listEl = document.getElementById("glossaryRulesList");
+      const badge = document.getElementById("glossaryCountBadge");
+      const errPanel = document.getElementById("glossaryErrorPanel");
+      errPanel.classList.add("hidden");
+
+      try {
+        const res = await fetch("/api/glossary");
+        const data = await res.json();
+        if (!res.ok) {
+          badge.textContent = "Unavailable";
+          listEl.innerHTML = `<div class="text-amber-300">${escapeHtml(data.detail || "Failed to load glossary")}</div>`;
+          return;
+        }
+
+        badge.textContent = `${data.length} rules`;
+        if (data.length === 0) {
+          listEl.innerHTML = '<div class="text-slate-500 italic">No custom glossary rules yet. Click Quick Seed Defaults or add one above.</div>';
+          return;
+        }
+
+        let html = "";
+        data.forEach(item => {
+          const itemId = item._id || item.id;
+          html += `<div class="flex items-center justify-between gap-2 bg-slate-900/70 border border-slate-800/80 rounded-lg px-2.5 py-1.5">
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
+              <span class="text-rose-300">${escapeHtml(item.wrong_phrase)}</span>
+              <span class="text-slate-500">-&gt;</span>
+              <span class="text-emerald-300 font-semibold">${escapeHtml(item.correct_term)}</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">${escapeHtml(item.category || "banking")}</span>
+            </div>
+            <button onclick="deleteGlossaryRule('${escapeHtml(itemId)}')" class="text-rose-400 hover:text-rose-300 px-1.5 py-0.5 rounded cursor-pointer" title="Delete rule">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </div>`;
+        });
+        listEl.innerHTML = html;
+      } catch (err) {
+        errPanel.textContent = `Glossary fetch error: ${err.message}`;
+        errPanel.classList.remove("hidden");
+      }
+    }
+
+    async function seedGlossaryRules() {
+      const errPanel = document.getElementById("glossaryErrorPanel");
+      errPanel.classList.add("hidden");
+      try {
+        const res = await fetch("/api/glossary/seed", { method: "POST" });
+        const data = await res.json();
+        if (!res.ok) {
+          errPanel.textContent = data.detail || JSON.stringify(data);
+          errPanel.classList.remove("hidden");
+          return;
+        }
+        await loadGlossaryRules();
+      } catch (err) {
+        errPanel.textContent = `Seed error: ${err.message}`;
+        errPanel.classList.remove("hidden");
+      }
+    }
+
+    async function addGlossaryRule() {
+      const wrong = document.getElementById("glossaryWrongInput").value.trim();
+      const correct = document.getElementById("glossaryCorrectInput").value.trim();
+      const category = document.getElementById("glossaryCategorySelect").value || "banking";
+      const errPanel = document.getElementById("glossaryErrorPanel");
+      errPanel.classList.add("hidden");
+
+      if (!wrong || !correct) {
+        errPanel.textContent = "Enter both wrong phrase and correct term.";
+        errPanel.classList.remove("hidden");
+        return;
+      }
+
+      try {
+        const res = await fetch("/api/glossary", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ wrong_phrase: wrong, correct_term: correct, category }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errPanel.textContent = data.detail || JSON.stringify(data);
+          errPanel.classList.remove("hidden");
+          return;
+        }
+        document.getElementById("glossaryWrongInput").value = "";
+        document.getElementById("glossaryCorrectInput").value = "";
+        await loadGlossaryRules();
+      } catch (err) {
+        errPanel.textContent = `Add rule error: ${err.message}`;
+        errPanel.classList.remove("hidden");
+      }
+    }
+
+    async function deleteGlossaryRule(itemId) {
+      const errPanel = document.getElementById("glossaryErrorPanel");
+      errPanel.classList.add("hidden");
+      try {
+        const res = await fetch(`/api/glossary/${encodeURIComponent(itemId)}`, { method: "DELETE" });
+        const data = await res.json();
+        if (!res.ok) {
+          errPanel.textContent = data.detail || JSON.stringify(data);
+          errPanel.classList.remove("hidden");
+          return;
+        }
+        await loadGlossaryRules();
+      } catch (err) {
+        errPanel.textContent = `Delete rule error: ${err.message}`;
+        errPanel.classList.remove("hidden");
+      }
+    }
+
+    async function exportMeetingMoM() {
+      const btn = document.getElementById("exportMomBtn");
+      const statusBadge = document.getElementById("momExportStatusBadge");
+      const statsBadge = document.getElementById("momGlossaryStatsBadge");
+      const errPanel = document.getElementById("momExportErrorPanel");
+      const linksRow = document.getElementById("momDownloadLinksRow");
+      const previewEl = document.getElementById("momPreviewBlocks");
+      const mid = document.getElementById("meetingIdInput").value.trim() || activeMeetingId;
+
+      errPanel.classList.add("hidden");
+      statsBadge.classList.add("hidden");
+      linksRow.classList.add("hidden");
+      previewEl.classList.add("hidden");
+      previewEl.innerHTML = "";
+      btn.disabled = true;
+      btn.className = "flex-1 min-w-[240px] bg-slate-800 text-slate-500 font-medium py-2.5 px-4 rounded-xl cursor-not-allowed flex items-center justify-center gap-2 text-sm";
+      statusBadge.textContent = "Exporting...";
+      statusBadge.className = "text-xs font-mono bg-amber-950 text-amber-300 border border-amber-800 px-2 py-0.5 rounded animate-pulse";
+
+      try {
+        const res = await fetch(`/api/meetings/${encodeURIComponent(mid)}/export?format=both&apply_glossary=true`, {
+          method: "POST",
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          statusBadge.textContent = "Error";
+          statusBadge.className = "text-xs font-mono bg-rose-950 text-rose-300 border border-rose-800 px-2 py-0.5 rounded";
+          errPanel.textContent = data.detail || JSON.stringify(data);
+          errPanel.classList.remove("hidden");
+          return;
+        }
+
+        statusBadge.textContent = `${data.blocks_count || 0} blocks exported`;
+        statusBadge.className = "text-xs font-mono bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded";
+        statsBadge.textContent = `${data.glossary_replacements || 0} terms standardized`;
+        statsBadge.classList.remove("hidden");
+
+        const docxBtn = document.getElementById("downloadDocxBtn");
+        const pdfBtn = document.getElementById("downloadPdfBtn");
+        docxBtn.href = `/api/meetings/${encodeURIComponent(mid)}/export/docx`;
+        pdfBtn.href = `/api/meetings/${encodeURIComponent(mid)}/export/pdf`;
+        linksRow.classList.remove("hidden");
+
+        // Fetch updated meeting document to render corrected MoM blocks preview
+        const mtgRes = await fetch(`/api/meetings/${encodeURIComponent(mid)}`);
+        if (mtgRes.ok) {
+          const mtgData = await mtgRes.json();
+          const blocks = mtgData.diarized_transcript || [];
+          if (blocks.length > 0) {
+            let html = "";
+            blocks.forEach(block => {
+              const color = hashColor(block.speaker_name || "Unknown");
+              const desig = block.designation ? ` (${escapeHtml(block.designation)})` : "";
+              html += `<div class="border-l-4 pl-3 py-1.5" style="border-color:${color}">
+                <div class="flex items-center gap-2 text-xs">
+                  <span class="font-semibold" style="color:${color}">${escapeHtml(block.speaker_name || "Unknown")}${desig}</span>
+                  <span class="text-slate-500 font-mono">[${escapeHtml(block.start_time)} - ${escapeHtml(block.end_time)}]</span>
+                </div>
+                <div class="text-sm text-slate-200 mt-0.5">${escapeHtml(block.text)}</div>
+              </div>`;
+            });
+            previewEl.innerHTML = html;
+            previewEl.classList.remove("hidden");
+          }
+        }
+      } catch (err) {
+        statusBadge.textContent = "Failed";
+        statusBadge.className = "text-xs font-mono bg-rose-950 text-rose-300 border border-rose-800 px-2 py-0.5 rounded";
+        errPanel.textContent = `Export error: ${err.message}`;
+        errPanel.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+        btn.className = "flex-1 min-w-[240px] bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-medium py-2.5 px-4 rounded-xl shadow-lg shadow-emerald-900/30 transition-all flex items-center justify-center gap-2 cursor-pointer text-sm";
+      }
+    }
+  </script>
+</body>
+</html>
